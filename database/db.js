@@ -1,4 +1,5 @@
 const { Sequelize } = require('sequelize');
+const fs = require('fs');
 const path = require('path');
 
 const requestedDialect = (process.env.DB_DIALECT || 'sqlite').toLowerCase();
@@ -9,6 +10,7 @@ let dialect = requestedDialect;
 let sequelize = null;
 let mongoose = null;
 let mongoConnectionPromise = null;
+let sqliteStoragePath = null;
 
 const isDev = process.env.NODE_ENV === 'development';
 const dbLogging = isDev ? console.log : false;
@@ -32,10 +34,11 @@ if (isMongo) {
     }
 
     if (dialect === 'sqlite') {
+        sqliteStoragePath = process.env.SQLITE_STORAGE || path.join(__dirname, 'database.sqlite');
         sequelize = new Sequelize({
             dialect,
             logging: dbLogging,
-            storage: process.env.SQLITE_STORAGE || path.join(__dirname, 'database.sqlite'),
+            storage: sqliteStoragePath,
         });
     } else if (process.env.DB_URI) {
         sequelize = new Sequelize(process.env.DB_URI, {
@@ -55,10 +58,37 @@ if (isMongo) {
     }
 }
 
+/**
+ * 檢查 SQLite 資料庫檔案與所在目錄是否具備寫入權限（供啟動診斷使用）
+ * @param {string|null} [targetPath]
+ */
+function assertSqliteWritable(targetPath = sqliteStoragePath) {
+    if (dialect !== 'sqlite' && targetPath === sqliteStoragePath) return;
+    if (!targetPath || targetPath === ':memory:') return;
+
+    const resolvedFile = path.resolve(targetPath);
+    const parentDir = path.dirname(resolvedFile);
+    const uidInfo = typeof process.getuid === 'function' ? ` (uid=${process.getuid()}, gid=${process.getgid()})` : '';
+
+    try {
+        fs.accessSync(parentDir, fs.constants.W_OK);
+        if (fs.existsSync(resolvedFile)) {
+            fs.accessSync(resolvedFile, fs.constants.R_OK | fs.constants.W_OK);
+        }
+    } catch (err) {
+        throw new Error(
+            `SQLite storage is not writable at "${resolvedFile}"${uidInfo}: ${err.code || err.message}. ` +
+            'If running via Docker bind mount, ensure host directory and database file are owned by the container user (e.g. chown -R 1000:1000 ./database ./assets).'
+        );
+    }
+}
+
 module.exports = {
     dialect,
     isMongo,
     sequelize,
     mongoose,
     mongoConnectionPromise,
+    sqliteStoragePath,
+    assertSqliteWritable,
 };

@@ -228,6 +228,10 @@ function getSafeUserErrorDetail(error) {
     if (error?.statusCode) {
         return `HTTP ${error.statusCode}`;
     }
+    const dbCode = error?.original?.code || error?.parent?.code;
+    if (dbCode) {
+        return `Database Error (${dbCode})`;
+    }
     return error?.code ? `Request Error (${error.code})` : 'API Request Failed';
 }
 
@@ -240,6 +244,15 @@ function getSafeApiFailureDetail(result) {
     return msg ? `Code ${code}: ${msg}` : `Code ${code}`;
 }
 
+async function persistLastSignDate(user, today) {
+    try {
+        await user.update({ lastSignDate: today });
+    } catch (dbError) {
+        const dbCode = dbError?.original?.code || dbError?.parent?.code || dbError?.code || 'UNKNOWN';
+        console.error(`[signIn] DB update failed uid=${user.uid} code=${dbCode}:`, dbError);
+    }
+}
+
 async function signIn(user) {
     const lang = user.language || 'zh_Hant';
     try {
@@ -249,7 +262,7 @@ async function signIn(user) {
 
         if (result.code === 0) {
             const today = new Date().toISOString().split('T')[0];
-            await user.update({ lastSignDate: today });
+            await persistLastSignDate(user, today);
 
             let awards = [];
             let tomorrowAwards = [];
@@ -275,7 +288,7 @@ async function signIn(user) {
 
         } else if (result.code === 10001) {
             const today = new Date().toISOString().split('T')[0];
-            await user.update({ lastSignDate: today });
+            await persistLastSignDate(user, today);
             return { success: true, message: t(lang, 'attendance_already') };
         } else {
             return { success: false, message: t(lang, 'attendance_fail')(getSafeApiFailureDetail(result)) };
@@ -457,4 +470,4 @@ async function getCrisisDetail(user, recordId, contractId) {
     }
 }
 
-module.exports = { signIn, buildAttendanceEmbed, getCardDetail, getIndieHardDetail, getBindingList, getCrisisSummary, getCrisisDetail };
+module.exports = { signIn, buildAttendanceEmbed, getCardDetail, getIndieHardDetail, getBindingList, getCrisisSummary, getCrisisDetail, getSafeUserErrorDetail, persistLastSignDate };

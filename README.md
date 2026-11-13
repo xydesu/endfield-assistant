@@ -93,9 +93,11 @@ services:
       - ./database:/app/database
 ```
 
-Create your `.env` file in the same directory as described in the [Environment Variables](#environment-variables) section, then start the bot:
+Create your `.env` file in the same directory as described in the [Environment Variables](#environment-variables) section, ensure the mounted directories are writable by the container user (`node`, UID `1000`), and then start the bot:
 
 ```bash
+mkdir -p database assets/images/dynamic locales
+sudo chown -R 1000:1000 database assets
 docker-compose up -d
 ```
 

@@ -15,9 +15,16 @@ module.exports = {
         });
 
         try {
+            const { assertSqliteWritable } = require('../database/db');
             const User = require('../models/User');
             const Server = require('../models/Server');
             const scheduler = require('../utils/scheduler');
+
+            try {
+                assertSqliteWritable();
+            } catch (permError) {
+                console.error(`[Database] ${permError.message}`);
+            }
 
             await User.sync();
             await Server.sync();

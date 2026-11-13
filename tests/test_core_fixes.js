@@ -226,11 +226,68 @@ function testLocaleParityAndSecurityChecks() {
     console.log('   通過');
 }
 
+async function testAttendanceDbErrorIsolation() {
+    console.log('5. 測試簽到 DB 錯誤解析與隔離保護...');
+    const { getSafeUserErrorDetail, persistLastSignDate } = require('../utils/attendance');
+    const { assertSqliteWritable } = require('../database/db');
+
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+        const sequelizeReadonlyErr = new Error('SQLITE_READONLY: attempt to write a readonly database');
+        sequelizeReadonlyErr.original = { code: 'SQLITE_READONLY' };
+        assert.strictEqual(
+            getSafeUserErrorDetail(sequelizeReadonlyErr),
+            'Database Error (SQLITE_READONLY)',
+            '應解析 Sequelize original.code 而不誤報 API Request Failed'
+        );
+
+        const httpErr = { statusCode: 403, body: 'Forbidden' };
+        assert.strictEqual(getSafeUserErrorDetail(httpErr), 'HTTP 403');
+    } finally {
+        if (prevNodeEnv === undefined) {
+            delete process.env.NODE_ENV;
+        } else {
+            process.env.NODE_ENV = prevNodeEnv;
+        }
+    }
+
+    // 模擬資料庫唯讀錯誤：persistLastSignDate 應記錄錯誤而不拋出中斷已成功的簽到回應
+    const origConsoleError = console.error;
+    let loggedDbError = false;
+    console.error = (...args) => {
+        if (String(args[0]).includes('DB update failed')) loggedDbError = true;
+    };
+    try {
+        await persistLastSignDate({
+            uid: '4866844507',
+            async update() {
+                const err = new Error('SQLITE_READONLY: attempt to write a readonly database');
+                err.original = { code: 'SQLITE_READONLY' };
+                throw err;
+            },
+        }, '2026-11-14');
+        assert.strictEqual(loggedDbError, true, 'DB 更新失敗應記錄明確錯誤日誌');
+    } finally {
+        console.error = origConsoleError;
+    }
+
+    // 測試 assertSqliteWritable：不存在的父目錄應拋出含修復建議的錯誤
+    const missingDbPath = path.join(__dirname, '__nonexistent_db_dir__', 'test.sqlite');
+    assert.throws(
+        () => assertSqliteWritable(missingDbPath),
+        /chown -R 1000:1000/,
+        '無法寫入 SQLite 目錄時應提示修復指令'
+    );
+    console.log('   通過');
+}
+
 async function main() {
     testEncryptionSecurity();
     await testHttpCacheAndDownloads();
     await testSchedulerLockAndUnbind();
     testLocaleParityAndSecurityChecks();
+    await testAttendanceDbErrorIsolation();
     console.log('\n所有核心修復驗證測試全數通過！');
 }
 

@@ -91,9 +91,11 @@ services:
       - ./database:/app/database
 ```
 
-請在同一個資料夾中參考 [環境變數](#環境變數) 章節建立 `.env` 檔案，接著啟動機器人：
+請在同一個資料夾中參考 [環境變數](#環境變數) 章節建立 `.env` 檔案，確認掛載目錄具備容器非特權使用者（`node`，UID `1000`）的寫入權限後，再啟動機器人：
 
 ```bash
+mkdir -p database assets/images/dynamic locales
+sudo chown -R 1000:1000 database assets
 docker-compose up -d
 ```
 
