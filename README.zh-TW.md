@@ -67,7 +67,7 @@
 
 ### 前置需求
 
-- [Node.js](https://nodejs.org/) v18 或更新版本（用於手動安裝）
+- [Node.js](https://nodejs.org/) v22 或更新版本（用於手動安裝）
 - [Docker](https://www.docker.com/) 及 Docker Compose（用於 Docker 安裝）
 - Discord 機器人 Token（[Discord 開發者入口](https://discord.com/developers/applications)）
 
