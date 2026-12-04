@@ -69,7 +69,7 @@ To add the hosted bot to your server, use the invite link below — no self-host
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) v18 or later (for manual installation)
+- [Node.js](https://nodejs.org/) v22 or later (for manual installation)
 - [Docker](https://www.docker.com/) and Docker Compose (for Docker installation)
 - A Discord bot token ([Discord Developer Portal](https://discord.com/developers/applications))
 

@@ -1,4 +1,4 @@
-FROM node:20-trixie-slim
+FROM node:22-trixie-slim
 
 # 設定環境變數
 ENV NODE_ENV=production \
