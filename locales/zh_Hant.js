@@ -114,6 +114,7 @@ module.exports = {
     monument_tier_progress: '階段通關進度',
     monument_tier_overview: '難度通關概況',
     monument_key_tier: '關鍵紀錄',
+    monument_key_summary_title: '關鍵難度紀錄總覽',
     monument_no_tier_record: '非關鍵難度無陣容紀錄',
     monument_recommend_lv: (lv) => `推薦等級 Lv.${lv}`,
     monument_locked: '未解鎖',

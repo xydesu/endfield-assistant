@@ -114,6 +114,7 @@ module.exports = {
     monument_tier_progress: 'ステージ進捗',
     monument_tier_overview: '難易度別クリア状況',
     monument_key_tier: '主要記録',
+    monument_key_summary_title: '主要難易度記録一覧',
     monument_no_tier_record: '編成記録対象外',
     monument_recommend_lv: (lv) => `推奨 Lv.${lv}`,
     monument_locked: '未開放',

@@ -114,6 +114,7 @@ module.exports = {
     monument_tier_progress: '阶段通关进度',
     monument_tier_overview: '难度通关概况',
     monument_key_tier: '关键纪录',
+    monument_key_summary_title: '关键难度纪录总览',
     monument_no_tier_record: '非关键难度无阵容纪录',
     monument_recommend_lv: (lv) => `推荐等级 Lv.${lv}`,
     monument_locked: '未解锁',

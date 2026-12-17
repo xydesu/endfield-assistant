@@ -114,6 +114,7 @@ module.exports = {
     monument_tier_progress: 'Stage Progress',
     monument_tier_overview: 'Tier Completion',
     monument_key_tier: 'Key Record',
+    monument_key_summary_title: 'Key Tier Records',
     monument_no_tier_record: 'No lineup record for this tier',
     monument_recommend_lv: (lv) => `Rec. Lv.${lv}`,
     monument_locked: 'Locked',

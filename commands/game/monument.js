@@ -899,35 +899,54 @@ async function renderDefaultTablePanel(ctx, targetGroup, difficulty, lang, table
     }
 }
 
+function shortenBossName(name) {
+    if (!name) return '-';
+    return String(name).replace(/^[^·]+·/, '').trim() || String(name);
+}
+
+function formatShortDate(ts) {
+    if (!ts) return '-';
+    const d = new Date(Number(ts) * 1000);
+    if (Number.isNaN(d.getTime())) return '-';
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${m}/${day} ${hh}:${mm}`;
+}
+
 async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang, tableX, tableY, tableW, tableH) {
+    // Block 1: 頂部極簡階梯進度條與 I~VIII 難度方塊 (y: tableY .. tableY + 63)
+    const stripBoxH = 63;
     drawPolygon(ctx, [
         { x: tableX, y: tableY }, { x: tableX + tableW, y: tableY },
-        { x: tableX + tableW, y: tableY + tableH }, { x: tableX, y: tableY + tableH }
+        { x: tableX + tableW, y: tableY + stripBoxH }, { x: tableX, y: tableY + stripBoxH }
     ], colors.panelBg, colors.border, 2);
 
-    // 1. 頂部進度條與 I~VIII 難度通關概況區塊
-    const summaryHeight = 104;
-    drawPolygon(ctx, [
-        { x: tableX, y: tableY }, { x: tableX + tableW, y: tableY },
-        { x: tableX + tableW, y: tableY + summaryHeight }, { x: tableX, y: tableY + summaryHeight }
-    ], '#EAEAEF');
+    // 頂緣 4px 階段進度條
+    const ratio = meta.totalStages > 0 ? Math.max(0, Math.min(1, meta.passedStages / meta.totalStages)) : 0;
+    ctx.fillStyle = colors.progressBg;
+    ctx.fillRect(tableX + 1, tableY + 1, tableW - 2, 4);
+    if (ratio > 0) {
+        ctx.fillStyle = colors.yellow;
+        ctx.fillRect(tableX + 1, tableY + 1, Math.round((tableW - 2) * ratio), 4);
+    }
 
-    const pct = meta.totalStages > 0 ? Math.round((meta.passedStages / meta.totalStages) * 100) : 0;
-    drawText(ctx, lang, getText(lang, 'monument_tier_progress', '階段通關進度'), tableX + 24, tableY + 18, 12, colors.textMain, 'left', 'bold');
-    drawText(ctx, lang, `${meta.passedStages} / ${meta.totalStages} (${pct}%)`, tableX + tableW - 24, tableY + 18, 12, colors.textMain, 'right', 'bold');
-    drawTechBar(ctx, tableX + 32, tableY + 30, tableW - 58, 10, meta.passedStages, meta.totalStages, colors.yellow);
+    // 左側階段計數
+    drawFittedText(ctx, lang, getText(lang, 'monument_tier_progress', '階段通關進度'), tableX + 14, tableY + 23, 72, 10, colors.textSub, 'left', 'bold');
+    drawText(ctx, lang, `${meta.passedStages} / ${meta.totalStages}`, tableX + 14, tableY + 42, 14, colors.textMain, 'left', '900');
 
-    // I ~ VIII 難度通關狀態方塊
+    // 右側 I ~ VIII 極簡黑灰黃難度條
     const tiers = meta.tierSummaries;
     if (tiers.length > 0) {
-        const stripX = tableX + 23;
-        const stripY = tableY + 50;
-        const stripW = tableW - 46;
+        const stripX = tableX + 94;
+        const stripY = tableY + 13;
+        const stripW = tableW - 108;
         const gap = 6;
-        const badgeW = Math.min(76, Math.floor((stripW - gap * (tiers.length - 1)) / tiers.length));
+        const badgeW = Math.min(62, Math.floor((stripW - gap * (tiers.length - 1)) / tiers.length));
         const totalStripW = tiers.length * badgeW + (tiers.length - 1) * gap;
-        const startX = stripX + Math.floor((stripW - totalStripW) / 2);
-        const badgeH = 42;
+        const startX = stripX + Math.max(0, stripW - totalStripW);
+        const badgeH = 40;
 
         tiers.forEach((tier, idx) => {
             const bx = startX + idx * (badgeW + gap);
@@ -937,72 +956,77 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
 
             let fill = '#E5E5E8';
             let stroke = '#D0D0D5';
-            let strokeWidth = 1;
-            let romanColor = '#8A8A90';
+            let romanColor = '#8E8E94';
             let subColor = '#9A9AA0';
-            let keyStarColor = '#A0A0A8';
+            let accentColor = null;
 
             if (isSelected) {
                 fill = '#11131A';
-                stroke = colors.yellow;
-                strokeWidth = 2.5;
+                stroke = '#11131A';
                 romanColor = colors.yellow;
-                subColor = allPass ? colors.green : '#FFFFFF';
-                keyStarColor = colors.yellow;
-            } else if (allPass && tier.isKeyLevel) {
-                fill = '#7F1D1D';
-                stroke = '#991B1B';
-                romanColor = '#FFFFFF';
-                subColor = '#FDE047';
-                keyStarColor = '#FDE047';
+                subColor = allPass ? '#FFFFFF' : '#D5D5D8';
+                accentColor = colors.yellow;
             } else if (allPass) {
-                fill = '#DDEFE4';
-                stroke = '#A3D9B8';
-                romanColor = '#14532D';
-                subColor = '#166534';
-                keyStarColor = '#166534';
+                fill = '#FFFFFF';
+                stroke = '#CFCFD5';
+                romanColor = '#101012';
+                subColor = '#4F4F52';
+                accentColor = tier.isKeyLevel ? '#11131A' : '#B8BCC4';
             } else if (partialPass) {
-                fill = '#FEF3C7';
-                stroke = '#F59E0B';
-                romanColor = '#92400E';
+                fill = '#FFFFFF';
+                stroke = '#CFCFD5';
+                romanColor = '#101012';
                 subColor = '#B45309';
-                keyStarColor = '#B45309';
+                accentColor = colors.yellow;
             }
 
             ctx.save();
             ctx.fillStyle = fill;
             ctx.strokeStyle = stroke;
-            ctx.lineWidth = strokeWidth;
-            drawRoundedRect(ctx, bx, stripY, badgeW, badgeH, 4, true, true);
+            ctx.lineWidth = 1;
+            drawRoundedRect(ctx, bx, stripY, badgeW, badgeH, 3, true, true);
+
+            if (accentColor) {
+                ctx.fillStyle = accentColor;
+                ctx.fillRect(bx + 1, stripY + badgeH - 3, badgeW - 2, 2.5);
+            }
 
             if (tier.isKeyLevel) {
-                drawText(ctx, lang, '★', bx + badgeW - 7, stripY + 9, 8, keyStarColor, 'center', 'bold');
+                ctx.fillStyle = isSelected ? colors.yellow : '#11131A';
+                ctx.beginPath();
+                ctx.arc(bx + badgeW - 8, stripY + 8, 2.2, 0, Math.PI * 2);
+                ctx.fill();
             }
-            drawText(ctx, lang, tier.roman, bx + badgeW / 2, stripY + 15, 14, romanColor, 'center', '900');
+
+            drawText(ctx, lang, tier.roman, bx + badgeW / 2, stripY + 14, 13, romanColor, 'center', '900');
             const subLabel = allPass ? `✓ ${tier.passCount}/${tier.totalCount}` : `${tier.passCount}/${tier.totalCount}`;
-            drawText(ctx, lang, subLabel, bx + badgeW / 2, stripY + 32, 10, subColor, 'center', 'bold');
+            drawText(ctx, lang, subLabel, bx + badgeW / 2, stripY + 29, 9, subColor, 'center', 'bold');
             ctx.restore();
         });
     }
 
-    ctx.beginPath();
-    ctx.moveTo(tableX, tableY + summaryHeight);
-    ctx.lineTo(tableX + tableW, tableY + summaryHeight);
-    ctx.strokeStyle = colors.border;
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    // Block 2: 選定難度 Boss 關卡明細表格
+    const selectedTier = meta.tierSummaries.find(t => t.level === activeLevel);
+    const entries = selectedTier ? selectedTier.entries : (targetGroup?.dungeonGroups || []).map(dg => ({ dungeonGroup: dg, dungeon: null }));
+    const rowCount = Math.max(entries.length, 2);
+    const detailY = tableY + stripBoxH + 12;
+    const detailHeaderH = 40;
+    const detailRowH = rowCount <= 2 ? 83 : 76;
+    const detailH = detailHeaderH + rowCount * detailRowH;
 
-    // 2. 選定難度表格標題
-    const subTableY = tableY + summaryHeight;
-    const headerHeight = 42;
     drawPolygon(ctx, [
-        { x: tableX, y: subTableY }, { x: tableX + tableW, y: subTableY },
-        { x: tableX + tableW, y: subTableY + headerHeight }, { x: tableX, y: subTableY + headerHeight }
+        { x: tableX, y: detailY }, { x: tableX + tableW, y: detailY },
+        { x: tableX + tableW, y: detailY + detailH }, { x: tableX, y: detailY + detailH }
+    ], colors.panelBg, colors.border, 2);
+
+    drawPolygon(ctx, [
+        { x: tableX, y: detailY }, { x: tableX + tableW, y: detailY },
+        { x: tableX + tableW, y: detailY + detailHeaderH }, { x: tableX, y: detailY + detailHeaderH }
     ], colors.headerBg);
 
     ctx.beginPath();
-    ctx.moveTo(tableX, subTableY + headerHeight);
-    ctx.lineTo(tableX + tableW, subTableY + headerHeight);
+    ctx.moveTo(tableX, detailY + detailHeaderH);
+    ctx.lineTo(tableX + tableW, detailY + detailHeaderH);
     ctx.strokeStyle = colors.border;
     ctx.lineWidth = 1;
     ctx.stroke();
@@ -1014,38 +1038,32 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
         getText(lang, 'monument_lineup', '通關陣容'),
         getText(lang, 'monument_status', '狀態')
     ];
-    drawText(ctx, lang, headers[0], colX[0], subTableY + 21, 13, colors.textMain, 'left', 'bold');
-    drawText(ctx, lang, headers[1], colX[1], subTableY + 21, 13, colors.textMain, 'center', 'bold');
-    drawText(ctx, lang, headers[2], colX[2], subTableY + 21, 13, colors.textMain, 'left', 'bold');
-    drawText(ctx, lang, headers[3], colX[3], subTableY + 21, 13, colors.textMain, 'center', 'bold');
+    drawText(ctx, lang, headers[0], colX[0], detailY + 20, 13, colors.textMain, 'left', 'bold');
+    drawText(ctx, lang, headers[1], colX[1], detailY + 20, 13, colors.textMain, 'center', 'bold');
+    drawText(ctx, lang, headers[2], colX[2], detailY + 20, 13, colors.textMain, 'left', 'bold');
+    drawText(ctx, lang, headers[3], colX[3], detailY + 20, 13, colors.textMain, 'center', 'bold');
 
-    // 3. 選定難度 Boss 關卡明細列
-    const selectedTier = meta.tierSummaries.find(t => t.level === activeLevel);
-    const entries = selectedTier ? selectedTier.entries : (targetGroup?.dungeonGroups || []).map(dg => ({ dungeonGroup: dg, dungeon: null }));
-    const bodyTop = subTableY + headerHeight;
-    const bodyHeight = (tableY + tableH) - bodyTop;
-    const rowCount = Math.max(entries.length, 2);
-    const rowHeight = Math.min(130, Math.floor(bodyHeight / rowCount));
+    const bodyTop = detailY + detailHeaderH;
     const roman = toRomanNumeral(activeLevel);
 
     for (let index = 0; index < entries.length; index++) {
         const { dungeonGroup: dg, dungeon: dun } = entries[index];
-        const rowCenterY = bodyTop + (rowHeight / 2) + (index * rowHeight);
+        const rowCenterY = bodyTop + (detailRowH / 2) + (index * detailRowH);
         const isPass = dun?.isPass || false;
         const isLocked = dun ? dun.isUnlocked === false : false;
         const record = dun?.bestRecord;
         const displayName = dun?.name || `${dg?.name || '-'}${roman}`;
 
-        drawFittedText(ctx, lang, displayName, colX[0], rowCenterY - 12, 168, 14, colors.textMain, 'left', 'bold');
+        drawFittedText(ctx, lang, displayName, colX[0], rowCenterY - 11, 168, 14, colors.textMain, 'left', 'bold');
 
         if (isPass && record?.ts) {
-            drawText(ctx, lang, formatTimestamp(record.ts), colX[0], rowCenterY + 11, 11, colors.textSub);
+            drawText(ctx, lang, formatTimestamp(record.ts), colX[0], rowCenterY + 12, 11, colors.textSub);
         } else if (dun?.recommendLevel != null) {
             const recFn = t(lang, 'monument_recommend_lv');
             const recText = typeof recFn === 'function' ? recFn(dun.recommendLevel) : `Lv.${dun.recommendLevel}`;
-            drawText(ctx, lang, recText, colX[0], rowCenterY + 11, 11, colors.textSub);
+            drawText(ctx, lang, recText, colX[0], rowCenterY + 12, 11, colors.textSub);
         } else {
-            drawText(ctx, lang, '-', colX[0], rowCenterY + 11, 11, colors.textLight);
+            drawText(ctx, lang, '-', colX[0], rowCenterY + 12, 11, colors.textLight);
         }
 
         if (isPass && record?.passTs != null) {
@@ -1067,13 +1085,127 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
         if (index < entries.length - 1) {
             ctx.setLineDash([2, 4]);
             ctx.beginPath();
-            ctx.moveTo(tableX + 20, rowCenterY + (rowHeight / 2));
-            ctx.lineTo(tableX + tableW - 20, rowCenterY + (rowHeight / 2));
+            ctx.moveTo(tableX + 20, rowCenterY + (detailRowH / 2));
+            ctx.lineTo(tableX + tableW - 20, rowCenterY + (detailRowH / 2));
             ctx.strokeStyle = colors.border;
             ctx.lineWidth = 1;
             ctx.stroke();
             ctx.setLineDash([]);
         }
+    }
+
+    // Block 3: 底部關鍵難度 (III / V / VIII) 紀錄總覽，對齊左側面板底緣 (y = 560)
+    const keyTiers = meta.tierSummaries.filter(tier => tier.isKeyLevel);
+    if (keyTiers.length > 0) {
+        const keyPanelY = detailY + detailH + 12;
+        const keyPanelH = Math.max(168, (tableY + tableH) - keyPanelY);
+        const keyHeaderH = 34;
+
+        drawPolygon(ctx, [
+            { x: tableX, y: keyPanelY }, { x: tableX + tableW, y: keyPanelY },
+            { x: tableX + tableW, y: keyPanelY + keyPanelH }, { x: tableX, y: keyPanelY + keyPanelH }
+        ], colors.panelBg, colors.border, 2);
+
+        drawPolygon(ctx, [
+            { x: tableX, y: keyPanelY }, { x: tableX + tableW, y: keyPanelY },
+            { x: tableX + tableW, y: keyPanelY + keyHeaderH }, { x: tableX, y: keyPanelY + keyHeaderH }
+        ], colors.headerBg);
+
+        ctx.beginPath();
+        ctx.moveTo(tableX, keyPanelY + keyHeaderH);
+        ctx.lineTo(tableX + tableW, keyPanelY + keyHeaderH);
+        ctx.strokeStyle = colors.border;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        drawText(ctx, lang, getText(lang, 'monument_key_summary_title', '關鍵難度紀錄總覽'), tableX + 20, keyPanelY + 17, 12, colors.textMain, 'left', 'bold');
+        drawText(ctx, lang, keyTiers.map(kt => kt.roman).join(' / '), tableX + tableW - 20, keyPanelY + 17, 11, colors.textSub, 'right', 'bold');
+
+        const cardsPadX = 16;
+        const cardsPadY = 12;
+        const cardGap = 12;
+        const cardsAreaW = tableW - cardsPadX * 2;
+        const cardW = Math.floor((cardsAreaW - cardGap * (keyTiers.length - 1)) / keyTiers.length);
+        const cardH = keyPanelH - keyHeaderH - cardsPadY * 2;
+        const cardY = keyPanelY + keyHeaderH + cardsPadY;
+        const tierLabelFn = t(lang, 'monument_tier_label');
+
+        keyTiers.forEach((kt, kIdx) => {
+            const cx = tableX + cardsPadX + kIdx * (cardW + cardGap);
+            const isCurrent = kt.level === activeLevel;
+            const allPass = kt.totalCount > 0 && kt.passCount === kt.totalCount;
+
+            ctx.save();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = isCurrent ? '#11131A' : colors.border;
+            ctx.lineWidth = isCurrent ? 2 : 1;
+            drawRoundedRect(ctx, cx, cardY, cardW, cardH, 4, true, true);
+
+            const subHeadH = 26;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(cx + 1, cardY + 1, cardW - 2, subHeadH);
+            ctx.clip();
+            ctx.fillStyle = isCurrent ? '#11131A' : '#E8E8EC';
+            ctx.fillRect(cx + 1, cardY + 1, cardW - 2, subHeadH);
+            ctx.restore();
+
+            if (isCurrent) {
+                ctx.fillStyle = colors.yellow;
+                ctx.fillRect(cx + 1, cardY + 1, 4, subHeadH);
+            }
+
+            const titleText = typeof tierLabelFn === 'function' ? tierLabelFn(kt.roman) : `Tier ${kt.roman}`;
+            drawText(ctx, lang, titleText, cx + 11, cardY + subHeadH / 2 + 1, 11, isCurrent ? colors.yellow : colors.textMain, 'left', '900');
+            drawText(
+                ctx,
+                lang,
+                `${kt.passCount}/${kt.totalCount}`,
+                cx + cardW - 10,
+                cardY + subHeadH / 2 + 1,
+                10,
+                allPass ? (isCurrent ? colors.green : '#1E8449') : (isCurrent ? '#D5D5D8' : colors.textSub),
+                'right',
+                'bold'
+            );
+
+            const bossBodyY = cardY + subHeadH + 4;
+            const bossSlotH = Math.floor((cardH - subHeadH - 8) / Math.max(kt.entries.length, 1));
+            kt.entries.forEach((entry, bIdx) => {
+                const by = bossBodyY + bIdx * bossSlotH;
+                const dun = entry.dungeon;
+                const isPass = dun?.isPass || false;
+                const isLocked = dun ? dun.isUnlocked === false : false;
+                const rec = dun?.bestRecord;
+                const bossShort = shortenBossName(entry.dungeonGroup?.name || dun?.name);
+
+                // 左側狀態細條
+                ctx.fillStyle = isPass ? '#11131A' : '#DADADE';
+                ctx.fillRect(cx + 8, by + 7, 3, bossSlotH - 14);
+
+                drawFittedText(ctx, lang, bossShort, cx + 16, by + 13, cardW - 72, 11, colors.textMain, 'left', 'bold');
+                const timeStr = isPass && rec?.passTs != null ? formatPassTime(rec.passTs) : '--:--';
+                drawText(ctx, lang, timeStr, cx + cardW - 10, by + 13, 12, isPass ? colors.textMain : colors.textLight, 'right', '900');
+
+                const subLeft = isPass && rec?.ts ? formatShortDate(rec.ts) : '-';
+                const subRight = isPass
+                    ? getText(lang, 'img_monument_pass', '已通關')
+                    : (isLocked ? getText(lang, 'monument_locked', '未解鎖') : getText(lang, 'img_monument_not_pass', '未通關'));
+                drawText(ctx, lang, subLeft, cx + 16, by + 29, 9, colors.textSub, 'left', 'normal');
+                drawText(ctx, lang, subRight, cx + cardW - 10, by + 29, 9, isPass ? '#1E8449' : colors.textLight, 'right', 'bold');
+
+                if (bIdx < kt.entries.length - 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(cx + 8, by + bossSlotH);
+                    ctx.lineTo(cx + cardW - 8, by + bossSlotH);
+                    ctx.strokeStyle = '#ECECF0';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            });
+
+            ctx.restore();
+        });
     }
 }
 
@@ -1090,10 +1222,14 @@ async function generateMonumentImage(indieHard, selectedIndex, difficulty, lang,
     const tableW = 600;
     let tableH = 495;
     if (isLadder) {
-        const bossCount = targetGroup?.dungeonGroups?.length || 0;
-        if (bossCount > 4) {
-            tableH = 146 + bossCount * 88;
-        }
+        const bossCount = Math.max(targetGroup?.dungeonGroups?.length || 0, 2);
+        const detailH = 40 + bossCount * (bossCount <= 2 ? 83 : 76);
+        const hasKey = ladderInfo.meta.tierSummaries.some(t => t.isKeyLevel);
+        const keyPanelH = hasKey ? Math.max(168, 42 + bossCount * 44 + 48) : 0;
+        // <=2 個 Boss 時右側底緣對齊左側面板底緣 (y = 560 -> tableH = 475)
+        tableH = bossCount <= 2
+            ? (hasKey ? 475 : 63 + 12 + detailH)
+            : (63 + 12 + detailH + (hasKey ? 12 + keyPanelH : 0));
     } else {
         const dungeonCount = targetGroup?.dungeonGroups?.length || 0;
         if (dungeonCount > 6) {
