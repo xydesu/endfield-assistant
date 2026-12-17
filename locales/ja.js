@@ -261,6 +261,13 @@ module.exports = {
     img_activity: 'アクティブ度',
     img_weekly: '週間事務',
     img_bp: 'パス',
+    img_profile_card: '個人名刺',
+    img_main_story: 'メインストーリー',
+    img_operator_showcase: 'オペレーター展示',
+    img_war_echoes: '戦争の残響',
+    img_no_rating: '評価なし',
+    img_domain_overview: '地域建設状況',
+    img_domain_level: 'レベル',
 
     // ─── guildCreate ──────────────────────────────────────────────────────────
     welcome_title: '👋 終末地ログイン小助手をご招待いただきありがとうございます！',

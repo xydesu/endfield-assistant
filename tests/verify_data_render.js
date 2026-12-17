@@ -160,6 +160,31 @@ async function testExploreCanvasRender(dataJson) {
     console.log('✅ 區域探索進度繪圖渲染測試通過！');
 }
 
+async function testProfileCanvasRender(dataJson) {
+    console.log('\n6. 驗證個人名片 Canvas 繪圖渲染 (profile)...');
+    const { _generateProfileImage } = require('../commands/game/profile');
+    const detail = dataJson.data.detail;
+    const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const mockUser = { uid: '4866844507', serverId: '2', language: 'zh_Hant' };
+
+    for (const lang of ['zh_Hant', 'zh_Hans', 'ja', 'en']) {
+        const buf = await _generateProfileImage(detail, mockUser, lang);
+        assert(Buffer.isBuffer(buf), `[${lang}] profile 必須回傳 Buffer`);
+        assert(buf.length > 50000, `[${lang}] profile 圖卡大小異常 (${buf.length} bytes)`);
+        assert(buf.subarray(0, 8).equals(PNG_MAGIC), `[${lang}] 檔頭必須為有效 PNG`);
+    }
+
+    // 驗證極端精簡／缺漏欄位邊界資料（無勳章、無展示幹員、無戰爭迴響、無區域）
+    const emptyBuf = await _generateProfileImage({
+        base: { name: 'TestOperator', level: 1, worldLevel: 0 },
+        chars: [],
+        domain: [],
+    }, { uid: '100001', serverId: '3' }, 'en');
+    assert(Buffer.isBuffer(emptyBuf) && emptyBuf.subarray(0, 8).equals(PNG_MAGIC), '缺漏資料邊界渲染必須回傳有效 PNG');
+
+    console.log('✅ 個人名片多語系與邊界繪圖渲染測試通過！');
+}
+
 async function run() {
     console.log('=== 開始執行端到端資料與渲染驗證測試 ===\n');
     try {
@@ -168,6 +193,7 @@ async function run() {
         await testCharCanvasRender(dataJson);
         await testMonumentLogic(indieJson);
         await testExploreCanvasRender(dataJson);
+        await testProfileCanvasRender(dataJson);
 
         console.log('\n===========================================');
         console.log('🎉 所有資料與渲染自動化驗證測試全數通過！');

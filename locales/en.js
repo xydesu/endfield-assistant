@@ -261,6 +261,13 @@ module.exports = {
     img_activity: 'Activity',
     img_weekly: 'Weekly Routine',
     img_bp: 'Protocol Pass',
+    img_profile_card: 'Profile Card',
+    img_main_story: 'Main Story',
+    img_operator_showcase: 'Featured Operators',
+    img_war_echoes: 'War Echoes',
+    img_no_rating: 'No Rating',
+    img_domain_overview: 'Regional Construction',
+    img_domain_level: 'Lv.',
 
     // ─── guildCreate ──────────────────────────────────────────────────────────
     welcome_title: '👋 Thank you for inviting Endfield Check-in Assistant!',

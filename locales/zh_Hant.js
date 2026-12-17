@@ -261,6 +261,13 @@ module.exports = {
     img_activity: '活躍度',
     img_weekly: '每周事務',
     img_bp: '通行證',
+    img_profile_card: '個人名片',
+    img_main_story: '主線進度',
+    img_operator_showcase: '幹員展示',
+    img_war_echoes: '戰爭迴響',
+    img_no_rating: '尚無評價',
+    img_domain_overview: '地區建設概況',
+    img_domain_level: '等級',
 
     // ─── guildCreate ──────────────────────────────────────────────────────────
     welcome_title: '👋 感謝邀請終末地簽到小助手！',

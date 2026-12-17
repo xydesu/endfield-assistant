@@ -387,4 +387,11 @@ module.exports = {
             await replyWithError(interaction, error, lang);
         }
     },
+    _buildDisplayMedals: buildDisplayMedals,
+    _getMedalIconUrl: getMedalIconUrl,
+    _getEffectiveLevel: getEffectiveLevel,
+    _drawHexagon: drawHexagon,
+    _drawRoundedRect: drawRoundedRect,
+    _getCanvasImage: getCanvasImage,
+    _CERTIFY_BADGE_URL: CERTIFY_BADGE_URL,
 };

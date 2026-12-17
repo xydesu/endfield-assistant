@@ -261,6 +261,13 @@ module.exports = {
     img_activity: '活跃度',
     img_weekly: '每周事务',
     img_bp: '通行证',
+    img_profile_card: '个人名片',
+    img_main_story: '主线进度',
+    img_operator_showcase: '干员展示',
+    img_war_echoes: '战争回响',
+    img_no_rating: '暂无评价',
+    img_domain_overview: '地区建设概况',
+    img_domain_level: '等级',
 
     // ─── guildCreate ──────────────────────────────────────────────────────────
     welcome_title: '👋 感谢邀请终末地签到小助手！',
