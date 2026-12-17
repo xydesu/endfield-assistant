@@ -344,23 +344,483 @@ function drawBackgroundAndHeader(ctx, lang, serverName) {
     }
 }
 
-function drawCrossCompassIcon(ctx, cx, cy, size, color) {
+// 四芒星軌跡準星（用於玩家名稱旁與戰爭迴響評價欄）
+function drawEndfieldReticleSymbol(ctx, cx, cy, size, color) {
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = 1.4;
+
+    // 外圍雙弧校準括弧
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.arc(cx, cy, size * 0.42, 0, Math.PI * 2);
+    ctx.arc(cx, cy, size * 0.56, -Math.PI * 0.34, Math.PI * 0.34);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(cx, cy - size * 0.72);
-    ctx.lineTo(cx, cy + size * 0.72);
-    ctx.moveTo(cx - size * 0.72, cy);
-    ctx.lineTo(cx + size * 0.72, cy);
+    ctx.arc(cx, cy, size * 0.56, Math.PI * 0.66, Math.PI * 1.34);
+    ctx.stroke();
+
+    // 內圈微環
+    ctx.globalAlpha *= 0.65;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.28, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // 尖銳四芒星針狀軸線（上長下長、左右微收束）
+    const vLen = size * 0.92;
+    const hLen = size * 0.78;
+    const waist = size * 0.14;
+    drawPolygon(ctx, [
+        { x: cx, y: cy - vLen },
+        { x: cx + waist, y: cy - waist },
+        { x: cx + hLen, y: cy },
+        { x: cx + waist, y: cy + waist },
+        { x: cx, y: cy + vLen },
+        { x: cx - waist, y: cy + waist },
+        { x: cx - hLen, y: cy },
+        { x: cx - waist, y: cy - waist },
+    ], color);
+    ctx.restore();
+}
+
+// 權限等階雙層倒角盾徽
+function drawAuthorityBadgeIcon(ctx, cx, cy, r, color) {
+    ctx.save();
+    const outer = [];
+    const inner = [];
+    for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 3) * i - Math.PI / 2;
+        outer.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r });
+        inner.push({ x: cx + Math.cos(ang) * (r * 0.56), y: cy + Math.sin(ang) * (r * 0.56) });
+    }
+    drawPolygon(ctx, outer, 'rgba(255, 255, 255, 0.06)', color, 1.5);
+    drawPolygon(ctx, inner, null, color, 1.2);
+
+    // 三向 Y 形放射刻度與核心亮點
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    [0, 2, 4].forEach((idx) => {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(outer[idx].x * 0.92 + cx * 0.08, outer[idx].y * 0.92 + cy * 0.08);
+        ctx.stroke();
+    });
+    drawPolygon(ctx, [
+        { x: cx, y: cy - 3 },
+        { x: cx + 3, y: cy },
+        { x: cx, y: cy + 3 },
+        { x: cx - 3, y: cy },
+    ], PALETTE.yellow);
+    ctx.restore();
+}
+
+// 探索等級軌道雷達徽章
+function drawExploreBadgeIcon(ctx, cx, cy, r, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.5;
+
+    // 雙側軌道括弧與側翼線
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.92, -Math.PI * 0.36, Math.PI * 0.36);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(cx, cy, 1.8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(cx, cy, r * 0.92, Math.PI * 0.64, Math.PI * 1.36);
+    ctx.stroke();
+
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.54, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 十字校準微刻與菱形核心
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 1.15, cy);
+    ctx.lineTo(cx - r * 0.62, cy);
+    ctx.moveTo(cx + r * 0.62, cy);
+    ctx.lineTo(cx + r * 1.15, cy);
+    ctx.moveTo(cx, cy - r * 0.95);
+    ctx.lineTo(cx, cy - r * 0.56);
+    ctx.moveTo(cx, cy + r * 0.56);
+    ctx.lineTo(cx, cy + r * 0.95);
+    ctx.stroke();
+
+    drawPolygon(ctx, [
+        { x: cx, y: cy - 3.2 },
+        { x: cx + 3.2, y: cy },
+        { x: cx, y: cy + 3.2 },
+        { x: cx - 3.2, y: cy },
+    ], color);
+    ctx.restore();
+}
+
+// 主線章節多翼結晶徽章
+function drawStoryCrestEmblem(ctx, cx, cy) {
+    ctx.save();
+    // 外環虛線軌道與四角卡榫
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 左右對稱飛翼結晶
+    drawPolygon(ctx, [
+        { x: cx - 6, y: cy - 5 },
+        { x: cx - 22, y: cy - 11 },
+        { x: cx - 15, y: cy + 1 },
+        { x: cx - 20, y: cy + 11 },
+        { x: cx - 6, y: cy + 6 },
+    ], 'rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.72)', 1.1);
+
+    drawPolygon(ctx, [
+        { x: cx + 6, y: cy - 5 },
+        { x: cx + 22, y: cy - 11 },
+        { x: cx + 15, y: cy + 1 },
+        { x: cx + 20, y: cy + 11 },
+        { x: cx + 6, y: cy + 6 },
+    ], 'rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.72)', 1.1);
+
+    // 中央縱向稜槍與結晶核心
+    drawPolygon(ctx, [
+        { x: cx, y: cy - 24 },
+        { x: cx + 7, y: cy - 6 },
+        { x: cx + 5, y: cy + 9 },
+        { x: cx, y: cy + 24 },
+        { x: cx - 5, y: cy + 9 },
+        { x: cx - 7, y: cy - 6 },
+    ], 'rgba(234, 236, 239, 0.2)', '#EAECEF', 1.3);
+
+    drawPolygon(ctx, [
+        { x: cx, y: cy - 9 },
+        { x: cx + 4.5, y: cy },
+        { x: cx, y: cy + 9 },
+        { x: cx - 4.5, y: cy },
+    ], '#FFFFFF');
+    ctx.restore();
+}
+
+// 光榮之路等距方塊浮水印與 [X] 工業符號
+function drawPathOfGloryLeftDecor(ctx, cardX, cardY) {
+    ctx.save();
+    // 等距 3D 立方體 + 外六角框浮水印（參考圖右下角立方體結構）
+    const hx = cardX + 128;
+    const hy = cardY + 86;
+    const hr = 42;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.065)';
+    ctx.lineWidth = 1.6;
+    drawHexagon(ctx, hx, hy, hr * 1.9, hr * 2.1);
+    ctx.stroke();
+
+    const cubeR = 24;
+    const topPts = [];
+    for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        topPts.push({ x: hx + Math.cos(a) * cubeR, y: hy + Math.sin(a) * cubeR });
+    }
+    drawPolygon(ctx, [topPts[5], topPts[0], topPts[1], { x: hx, y: hy }], 'rgba(0, 0, 0, 0.045)', 'rgba(0, 0, 0, 0.08)', 1.2);
+    drawPolygon(ctx, [{ x: hx, y: hy }, topPts[1], topPts[2], topPts[3]], 'rgba(0, 0, 0, 0.075)', 'rgba(0, 0, 0, 0.08)', 1.2);
+    drawPolygon(ctx, [topPts[5], { x: hx, y: hy }, topPts[3], topPts[4]], 'rgba(0, 0, 0, 0.03)', 'rgba(0, 0, 0, 0.08)', 1.2);
+
+    // 左上角精密 [><] 括弧符號
+    const bx = cardX + 18;
+    const by = cardY + 17;
+    ctx.strokeStyle = '#383D47';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(bx + 4, by);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(bx, by + 16);
+    ctx.lineTo(bx + 4, by + 16);
+    ctx.moveTo(bx + 22, by);
+    ctx.lineTo(bx + 26, by);
+    ctx.lineTo(bx + 26, by + 16);
+    ctx.lineTo(bx + 22, by + 16);
+    ctx.stroke();
+
+    drawPolygon(ctx, [
+        { x: bx + 6, y: by + 3 },
+        { x: bx + 9, y: by + 3 },
+        { x: bx + 13, y: by + 8 },
+        { x: bx + 9, y: by + 13 },
+        { x: bx + 6, y: by + 13 },
+        { x: bx + 10, y: by + 8 },
+    ], '#383D47');
+    drawPolygon(ctx, [
+        { x: bx + 20, y: by + 3 },
+        { x: bx + 17, y: by + 3 },
+        { x: bx + 13, y: by + 8 },
+        { x: bx + 17, y: by + 13 },
+        { x: bx + 20, y: by + 13 },
+        { x: bx + 16, y: by + 8 },
+    ], '#383D47');
+
+    // E-7 微型編號線與點狀遙測標記
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.fillRect(bx + 32, by + 7, 16, 1.5);
+    ctx.fillRect(bx + 32, by + 11, 9, 1.5);
+    ctx.restore();
+}
+
+// 幹員展示左側雙人戰術剪影
+function drawDualOperatorSilhouette(ctx, x, y) {
+    ctx.save();
+    const drawBust = (bx, by, scale, alphaFill, alphaStroke) => {
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(scale, scale);
+
+        // 後側肩甲與高領戰術外套輪廓
+        ctx.fillStyle = alphaFill;
+        ctx.strokeStyle = alphaStroke;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-18, 36);
+        ctx.lineTo(-16, 16);
+        ctx.lineTo(-8, 12);
+        ctx.lineTo(-6, 7);
+        ctx.lineTo(6, 7);
+        ctx.lineTo(8, 12);
+        ctx.lineTo(17, 16);
+        ctx.lineTo(19, 36);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // V 型領口切線與肩帶細節
+        ctx.beginPath();
+        ctx.moveTo(-7, 12);
+        ctx.lineTo(0, 23);
+        ctx.lineTo(7, 12);
+        ctx.stroke();
+
+        // 頭部與戰術兜帽稜角輪廓
+        ctx.beginPath();
+        ctx.moveTo(-8, 5);
+        ctx.lineTo(-9, -4);
+        ctx.lineTo(-5, -11);
+        ctx.lineTo(4, -11);
+        ctx.lineTo(9, -4);
+        ctx.lineTo(7, 5);
+        ctx.lineTo(0, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    };
+
+    drawBust(x + 48, y + 18, 0.85, 'rgba(255, 255, 255, 0.045)', 'rgba(255, 255, 255, 0.11)');
+    drawBust(x + 24, y + 20, 1.0, 'rgba(255, 255, 255, 0.075)', 'rgba(255, 255, 255, 0.18)');
+    ctx.restore();
+}
+
+// 下半部「幹員 / 武器 / 檔案」統計卡精緻線稿浮水印
+function drawStatTileWatermark(ctx, kind, tx, ty) {
+    ctx.save();
+    const fill = 'rgba(0, 0, 0, 0.055)';
+    const stroke = 'rgba(0, 0, 0, 0.11)';
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.2;
+
+    if (kind === 'char') {
+        // 戰術幹員側面半身像 + 護目鏡切線
+        ctx.beginPath();
+        ctx.moveTo(tx + 68, ty + 84);
+        ctx.lineTo(tx + 72, ty + 54);
+        ctx.lineTo(tx + 84, ty + 47);
+        ctx.lineTo(tx + 87, ty + 39);
+        ctx.lineTo(tx + 81, ty + 30);
+        ctx.lineTo(tx + 84, ty + 18);
+        ctx.lineTo(tx + 98, ty + 14);
+        ctx.lineTo(tx + 111, ty + 20);
+        ctx.lineTo(tx + 113, ty + 36);
+        ctx.lineTo(tx + 108, ty + 46);
+        ctx.lineTo(tx + 122, ty + 54);
+        ctx.lineTo(tx + 126, ty + 84);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 護目鏡與高領切角線條
+        ctx.fillStyle = 'rgba(247, 248, 250, 0.55)';
+        drawPolygon(ctx, [
+            { x: tx + 87, y: ty + 26 },
+            { x: tx + 104, y: ty + 24 },
+            { x: tx + 106, y: ty + 30 },
+            { x: tx + 88, y: ty + 31 },
+        ], 'rgba(247, 248, 250, 0.55)', stroke, 1);
+    } else if (kind === 'weapon') {
+        // 終末地風格重劍輪廓（帶血槽、斜切護手與握柄）
+        ctx.save();
+        ctx.translate(tx + 96, ty + 42);
+        ctx.rotate(Math.PI / 4);
+
+        // 寬刃與單邊斜尖
+        drawPolygon(ctx, [
+            { x: -5, y: -38 },
+            { x: 5, y: -30 },
+            { x: 5, y: 12 },
+            { x: -5, y: 12 },
+        ], fill, stroke, 1.1);
+        // 劍脊血槽
+        ctx.beginPath();
+        ctx.moveTo(0, -26);
+        ctx.lineTo(0, 8);
+        ctx.stroke();
+        // 戰術雙層護手
+        drawPolygon(ctx, [
+            { x: -13, y: 11 },
+            { x: 13, y: 11 },
+            { x: 10, y: 17 },
+            { x: -10, y: 17 },
+        ], 'rgba(0, 0, 0, 0.08)', stroke, 1.1);
+        // 握柄與配重劍首
+        ctx.fillRect(-2.5, 17, 5, 13);
+        ctx.strokeRect(-2.5, 17, 5, 13);
+        drawPolygon(ctx, [
+            { x: 0, y: 30 },
+            { x: 5, y: 34 },
+            { x: 0, y: 38 },
+            { x: -5, y: 34 },
+        ], fill, stroke, 1);
+        ctx.restore();
+    } else {
+        // 檔案：折角協議資料夾 + 同心圓協議光碟
+        ctx.beginPath();
+        ctx.arc(tx + 106, ty + 48, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(tx + 106, ty + 48, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(tx + 106, ty + 48, 4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(247, 248, 250, 0.8)';
+        ctx.fill();
+        ctx.stroke();
+
+        // 斜疊資料卡頁角
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.04)';
+        drawPolygon(ctx, [
+            { x: tx + 68, y: ty + 20 },
+            { x: tx + 96, y: ty + 20 },
+            { x: tx + 104, y: ty + 28 },
+            { x: tx + 104, y: ty + 74 },
+            { x: tx + 68, y: ty + 74 },
+        ], 'rgba(0, 0, 0, 0.04)', stroke, 1.1);
+        ctx.beginPath();
+        ctx.moveTo(tx + 74, ty + 36);
+        ctx.lineTo(tx + 95, ty + 36);
+        ctx.moveTo(tx + 74, ty + 44);
+        ctx.lineTo(tx + 90, ty + 44);
+        ctx.moveTo(tx + 74, ty + 52);
+        ctx.lineTo(tx + 86, ty + 52);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+// 地區建設徽章（四號谷地等高線山谷 / 武陵城門水波）
+function drawDomainEmblem(ctx, kind, dx, domY) {
+    ctx.save();
+    if (kind === 'valley') {
+        const fill = 'rgba(130, 165, 42, 0.20)';
+        const stroke = 'rgba(108, 142, 28, 0.34)';
+        // 徽章外框斜切圓弧
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(dx + 40, domY + 42, 28, Math.PI * 0.9, Math.PI * 2.1);
+        ctx.stroke();
+
+        // 協議日輪
+        ctx.fillStyle = 'rgba(165, 194, 58, 0.28)';
+        ctx.beginPath();
+        ctx.arc(dx + 48, domY + 30, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 雙重山脊與梯田等高線
+        drawPolygon(ctx, [
+            { x: dx + 12, y: domY + 66 },
+            { x: dx + 31, y: domY + 34 },
+            { x: dx + 47, y: domY + 49 },
+            { x: dx + 68, y: domY + 26 },
+            { x: dx + 72, y: domY + 66 },
+        ], fill, stroke, 1.3);
+
+        drawPolygon(ctx, [
+            { x: dx + 22, y: domY + 66 },
+            { x: dx + 45, y: domY + 44 },
+            { x: dx + 72, y: domY + 66 },
+        ], 'rgba(130, 165, 42, 0.26)');
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(dx + 16, domY + 60);
+        ctx.lineTo(dx + 68, domY + 60);
+        ctx.stroke();
+    } else if (kind === 'wuling') {
+        const fill = 'rgba(38, 148, 168, 0.20)';
+        const stroke = 'rgba(28, 126, 145, 0.36)';
+        // 外印圓環
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(dx + 41, domY + 42, 27, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 中式飛簷雙層樓閣剪影
+        drawPolygon(ctx, [
+            { x: dx + 41, y: domY + 17 },
+            { x: dx + 56, y: domY + 29 },
+            { x: dx + 62, y: domY + 27 },
+            { x: dx + 54, y: domY + 34 },
+            { x: dx + 28, y: domY + 34 },
+            { x: dx + 20, y: domY + 27 },
+            { x: dx + 26, y: domY + 29 },
+        ], fill, stroke, 1.2);
+
+        drawPolygon(ctx, [
+            { x: dx + 25, y: domY + 36 },
+            { x: dx + 57, y: domY + 36 },
+            { x: dx + 65, y: domY + 43 },
+            { x: dx + 59, y: domY + 45 },
+            { x: dx + 23, y: domY + 45 },
+            { x: dx + 17, y: domY + 43 },
+        ], fill, stroke, 1.2);
+
+        // 城門立柱與中央拱門鏤空
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.fillRect(dx + 27, domY + 45, 28, 16);
+        ctx.strokeRect(dx + 27, domY + 45, 28, 16);
+        ctx.fillStyle = 'rgba(243, 246, 247, 0.8)';
+        drawRoundedRect(ctx, dx + 36, domY + 49, 10, 12, 4);
+        ctx.fill();
+
+        // 下方水波紋線
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(dx + 18, domY + 65);
+        ctx.lineTo(dx + 64, domY + 65);
+        ctx.moveTo(dx + 25, domY + 69);
+        ctx.lineTo(dx + 57, domY + 69);
+        ctx.stroke();
+    } else {
+        const stroke = 'rgba(90, 100, 120, 0.28)';
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.4;
+        drawHexagon(ctx, dx + 40, domY + 44, 42, 46);
+        ctx.stroke();
+        drawHexagon(ctx, dx + 40, domY + 44, 24, 26);
+        ctx.stroke();
+    }
     ctx.restore();
 }
 
@@ -425,7 +885,7 @@ function drawLeftIdentitySection(ctx, lang, base, displayUid, avatarImg) {
     const playerName = base.name || getText(lang, 'img_unknown_operator', '未知幹員');
     drawTruncatedText(ctx, lang, playerName, infoX, 94, 240, 26, PALETTE.textWhite, 'left', '900');
     const nameMeasured = Math.min(240, ctx.measureText(playerName).width);
-    drawCrossCompassIcon(ctx, infoX + nameMeasured + 20, 94, 11, 'rgba(255, 255, 255, 0.55)');
+    drawEndfieldReticleSymbol(ctx, infoX + nameMeasured + 20, 94, 11, 'rgba(255, 255, 255, 0.72)');
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -464,18 +924,9 @@ function drawLeftIdentitySection(ctx, lang, base, displayUid, avatarImg) {
         // 向量徽章圖示
         const iconCx = leftX + 10;
         if (isCompass) {
-            drawCrossCompassIcon(ctx, iconCx, y, 10, '#D4D8DF');
+            drawExploreBadgeIcon(ctx, iconCx, y, 10, '#D4D8DF');
         } else {
-            drawPolygon(ctx, [
-                { x: iconCx, y: y - 9 },
-                { x: iconCx + 8, y: y - 4 },
-                { x: iconCx + 8, y: y + 4 },
-                { x: iconCx, y: y + 9 },
-                { x: iconCx - 8, y: y + 4 },
-                { x: iconCx - 8, y: y - 4 },
-            ], null, '#D4D8DF', 1.6);
-            ctx.fillStyle = PALETTE.yellow;
-            ctx.fillRect(iconCx - 2, y - 2, 4, 4);
+            drawAuthorityBadgeIcon(ctx, iconCx, y, 10, '#D4D8DF');
         }
         drawText(ctx, lang, label, leftX + 30, y, 16, '#E2E5EC', 'left', 'bold');
         drawText(ctx, lang, `${val ?? 0}`, leftX + 305, y, 25, PALETTE.textWhite, 'right', '900');
@@ -504,7 +955,7 @@ function drawLeftIdentitySection(ctx, lang, base, displayUid, avatarImg) {
     ctx.fillStyle = storyGrad;
     ctx.fillRect(storyX, storyY, storyW, storyH);
 
-    // 右側斜向技術紋理裝飾（呼應遊戲主線圖層）
+    // 右側斜向技術紋理與網點裝飾（呼應遊戲主線圖層）
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.lineWidth = 2;
     for (let x = storyX + 220; x < storyX + storyW + 40; x += 18) {
@@ -513,22 +964,15 @@ function drawLeftIdentitySection(ctx, lang, base, displayUid, avatarImg) {
         ctx.lineTo(x - 45, storyY + storyH);
         ctx.stroke();
     }
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    for (let gx = storyX + 250; gx < storyX + storyW - 14; gx += 12) {
+        for (let gy = storyY + 14; gy < storyY + storyH - 10; gy += 12) {
+            ctx.fillRect(gx, gy, 2, 2);
+        }
+    }
 
-    // 左側主線徽章圖騰
-    const emblemCx = storyX + 38;
-    const emblemCy = storyY + 48;
-    drawPolygon(ctx, [
-        { x: emblemCx, y: emblemCy - 20 },
-        { x: emblemCx + 16, y: emblemCy },
-        { x: emblemCx, y: emblemCy + 20 },
-        { x: emblemCx - 16, y: emblemCy },
-    ], 'rgba(255, 255, 255, 0.08)', 'rgba(255, 255, 255, 0.45)', 1.5);
-    drawPolygon(ctx, [
-        { x: emblemCx, y: emblemCy - 9 },
-        { x: emblemCx + 7, y: emblemCy },
-        { x: emblemCx, y: emblemCy + 9 },
-        { x: emblemCx - 7, y: emblemCy },
-    ], '#EAECEF');
+    // 左側主線多翼結晶徽章
+    drawStoryCrestEmblem(ctx, storyX + 38, storyY + 50);
 
     // 頂部標籤條
     ctx.fillStyle = '#EAECEF';
@@ -572,16 +1016,10 @@ function drawPathOfGlorySection(ctx, lang, achieve, medalImgs, certifyImg) {
     ctx.fillStyle = leftGrad;
     ctx.fillRect(cardX, cardY, leftPanelW, cardH);
 
-    // 淡色六角形幾何浮水印
-    ctx.save();
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.055)';
-    ctx.lineWidth = 2;
-    drawHexagon(ctx, cardX + 132, cardY + 95, 76, 76);
-    ctx.stroke();
-    ctx.restore();
+    // 左側等距立方體浮水印與 [><] 工業徽章
+    drawPathOfGloryLeftDecor(ctx, cardX, cardY);
 
     // 左側標題與統計
-    drawText(ctx, lang, '[X]', cardX + 18, cardY + 24, 13, '#4A4F59', 'left', '900');
     drawText(ctx, lang, getText(lang, 'img_achieve', '光榮之路'), cardX + 18, cardY + 52, 16, '#1E2127', 'left', '900');
     drawText(ctx, lang, `${totalCount}`, cardX + 18, cardY + 86, 30, '#14161A', 'left', '900');
 
@@ -700,18 +1138,8 @@ function drawOperatorShowcaseSection(ctx, lang, showcaseChars, charAssets) {
     }
     drawTruncatedText(ctx, lang, getText(lang, 'img_operator_showcase', '幹員展示'), leftAreaX, cardY + 76, 142, 14, '#EAECEF', 'left', '900');
 
-    // 雙幹員輪廓浮水印
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
-    ctx.beginPath();
-    ctx.arc(leftAreaX + 22, cardY + 114, 11, 0, Math.PI * 2);
-    ctx.fill();
-    drawRoundedRect(ctx, leftAreaX + 6, cardY + 128, 32, 30, 6);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(leftAreaX + 52, cardY + 118, 9, 0, Math.PI * 2);
-    ctx.fill();
-    drawRoundedRect(ctx, leftAreaX + 38, cardY + 130, 28, 28, 6);
-    ctx.fill();
+    // 雙幹員戰術剪影浮水印
+    drawDualOperatorSilhouette(ctx, leftAreaX + 8, cardY + 106);
 
     // 右側 4 格直式幹員立繪卡片
     const slotW = 108;
@@ -840,7 +1268,7 @@ function drawWarEchoesBar(ctx, lang, warEchoes) {
     } else {
         drawText(ctx, lang, getText(lang, 'img_no_rating', '尚無評價'), ratingBoxX + ratingBoxW / 2 - 10, barY + 20, 12, '#8F96A3', 'center', 'bold');
     }
-    drawCrossCompassIcon(ctx, barX + barW - 26, barY + 20, 9, stars > 0 ? PALETTE.yellow : '#8F96A3');
+    drawEndfieldReticleSymbol(ctx, barX + barW - 26, barY + 20, 9.5, stars > 0 ? PALETTE.yellow : '#8F96A3');
 }
 
 function drawLowerLeftCollectionAndDomains(ctx, lang, base, domains) {
@@ -871,26 +1299,8 @@ function drawLowerLeftCollectionAndDomains(ctx, lang, base, domains) {
         ctx.fillStyle = grad;
         ctx.fillRect(tx, ty, tileW, tileH);
 
-        // 右側幾何底紋浮水印
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.055)';
-        if (item.kind === 'char') {
-            ctx.beginPath();
-            ctx.arc(tx + 96, ty + 32, 16, 0, Math.PI * 2);
-            ctx.fill();
-            drawRoundedRect(ctx, tx + 72, ty + 50, 48, 36, 10);
-            ctx.fill();
-        } else if (item.kind === 'weapon') {
-            drawPolygon(ctx, [
-                { x: tx + 114, y: ty + 10 },
-                { x: tx + 124, y: ty + 18 },
-                { x: tx + 74, y: ty + 74 },
-                { x: tx + 64, y: ty + 66 },
-            ], 'rgba(0, 0, 0, 0.06)');
-        } else {
-            ctx.beginPath();
-            ctx.arc(tx + 104, ty + 48, 28, 0, Math.PI * 2);
-            ctx.fill();
-        }
+        // 右側高精細線稿浮水印
+        drawStatTileWatermark(ctx, item.kind, tx, ty);
 
         drawText(ctx, lang, `${item.val}`, tx + 14, ty + 30, 30, PALETTE.textDark, 'left', '900');
         ctx.fillStyle = '#3B404A';
@@ -951,22 +1361,9 @@ function drawLowerLeftCollectionAndDomains(ctx, lang, base, domains) {
         ctx.fillStyle = grad;
         ctx.fillRect(dx, domY, domW, domH);
 
-        // 左側區域幾何徽章浮水印
-        const accentColor = isValley ? 'rgba(136, 168, 48, 0.22)' : isWuling ? 'rgba(42, 152, 168, 0.22)' : 'rgba(90, 100, 120, 0.18)';
-        ctx.fillStyle = accentColor;
-        if (isValley) {
-            drawPolygon(ctx, [
-                { x: dx + 14, y: domY + 64 },
-                { x: dx + 34, y: domY + 34 },
-                { x: dx + 52, y: domY + 46 },
-                { x: dx + 68, y: domY + 26 },
-                { x: dx + 68, y: domY + 64 },
-            ], accentColor);
-        } else {
-            ctx.fillRect(dx + 18, domY + 24, 14, 42);
-            ctx.fillRect(dx + 38, domY + 34, 18, 32);
-            ctx.fillRect(dx + 14, domY + 20, 22, 4);
-        }
+        // 左側區域專屬徽章浮水印
+        const domKind = isValley ? 'valley' : isWuling ? 'wuling' : 'other';
+        drawDomainEmblem(ctx, domKind, dx, domY);
 
         const textAnchorX = dx + Math.min(82, domW * 0.44);
         drawText(ctx, lang, lvLabel, textAnchorX, domY + 26, 11, '#5D636F', 'left', 'bold');
