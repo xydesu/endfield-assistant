@@ -107,6 +107,18 @@ module.exports = {
     img_monument_difficulty: '難度',
     img_monument_pass: '已通關',
     img_monument_not_pass: '未通關',
+    monument_tier_label: (roman) => `難度 ${roman}`,
+    monument_prev_tier_btn: '上一難度',
+    monument_next_tier_btn: '下一難度',
+    monument_select_tier_placeholder: '選擇挑戰難度 (I ~ VIII)',
+    monument_tier_progress: '階段通關進度',
+    monument_tier_overview: '難度通關概況',
+    monument_key_tier: '關鍵紀錄',
+    monument_no_tier_record: '非關鍵難度無陣容紀錄',
+    monument_recommend_lv: (lv) => `推薦等級 Lv.${lv}`,
+    monument_locked: '未解鎖',
+    monument_boss_cleared: (pass, total) => `已通關 ${pass}/${total}`,
+    monument_series_progress: (pass, total) => `通關進度 ${pass}/${total}`,
     help_game_monument: '`/monument` 查詢影拓豐碑通關進度（普通與苦難難度）',
 
     // ─── achieve ──────────────────────────────────────────────────────────────

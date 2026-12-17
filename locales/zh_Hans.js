@@ -107,6 +107,18 @@ module.exports = {
     img_monument_difficulty: '难度',
     img_monument_pass: '已通关',
     img_monument_not_pass: '未通关',
+    monument_tier_label: (roman) => `难度 ${roman}`,
+    monument_prev_tier_btn: '上一难度',
+    monument_next_tier_btn: '下一难度',
+    monument_select_tier_placeholder: '选择挑战难度 (I ~ VIII)',
+    monument_tier_progress: '阶段通关进度',
+    monument_tier_overview: '难度通关概况',
+    monument_key_tier: '关键纪录',
+    monument_no_tier_record: '非关键难度无阵容纪录',
+    monument_recommend_lv: (lv) => `推荐等级 Lv.${lv}`,
+    monument_locked: '未解锁',
+    monument_boss_cleared: (pass, total) => `已通关 ${pass}/${total}`,
+    monument_series_progress: (pass, total) => `通关进度 ${pass}/${total}`,
     help_game_monument: '`/monument` 查询影拓丰碑通关进度（普通与苦难难度）',
 
     // ─── achieve ──────────────────────────────────────────────────────────────

@@ -107,6 +107,18 @@ module.exports = {
     img_monument_difficulty: 'Difficulty',
     img_monument_pass: 'PASS',
     img_monument_not_pass: 'PENDING',
+    monument_tier_label: (roman) => `Tier ${roman}`,
+    monument_prev_tier_btn: 'Prev Tier',
+    monument_next_tier_btn: 'Next Tier',
+    monument_select_tier_placeholder: 'Select Difficulty Tier (I - VIII)',
+    monument_tier_progress: 'Stage Progress',
+    monument_tier_overview: 'Tier Completion',
+    monument_key_tier: 'Key Record',
+    monument_no_tier_record: 'No lineup record for this tier',
+    monument_recommend_lv: (lv) => `Rec. Lv.${lv}`,
+    monument_locked: 'Locked',
+    monument_boss_cleared: (pass, total) => `Cleared ${pass}/${total}`,
+    monument_series_progress: (pass, total) => `Progress ${pass}/${total}`,
     help_game_monument: '`/monument` View Umbral Monument progress (Normal & Agony)',
 
     // ─── achieve ──────────────────────────────────────────────────────────────

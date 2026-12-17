@@ -107,6 +107,18 @@ module.exports = {
     img_monument_difficulty: '難易度',
     img_monument_pass: 'クリア',
     img_monument_not_pass: '未クリア',
+    monument_tier_label: (roman) => `難易度 ${roman}`,
+    monument_prev_tier_btn: '前の難易度',
+    monument_next_tier_btn: '次の難易度',
+    monument_select_tier_placeholder: '挑戦難易度を選択 (I ~ VIII)',
+    monument_tier_progress: 'ステージ進捗',
+    monument_tier_overview: '難易度別クリア状況',
+    monument_key_tier: '主要記録',
+    monument_no_tier_record: '編成記録対象外',
+    monument_recommend_lv: (lv) => `推奨 Lv.${lv}`,
+    monument_locked: '未開放',
+    monument_boss_cleared: (pass, total) => `クリア ${pass}/${total}`,
+    monument_series_progress: (pass, total) => `進捗 ${pass}/${total}`,
     help_game_monument: '`/monument` 影拓の碑のクリア進捗を照會（通常と苦難難易度）',
 
     // ─── achieve ──────────────────────────────────────────────────────────────

@@ -71,7 +71,7 @@ async function testCharCanvasRender(dataJson) {
 }
 
 async function testMonumentLogic(indieJson) {
-    console.log('\n4. 驗證影拓豐碑資料解析邏輯...');
+    console.log('\n4. 驗證影拓豐碑資料解析與圖卡渲染邏輯...');
     const groups = indieJson.data.indieHard.indieHardGroups;
     assert(groups.length > 0, '影拓豐碑關卡組不可為空');
 
@@ -83,7 +83,65 @@ async function testMonumentLogic(indieJson) {
         }
     }
 
-    console.log(`✅ 影拓豐碑結構解析正常：共 ${groups.length} 組區域，累計 ${totalDungeons} 關！`);
+    const monument = require('../commands/game/monument');
+    const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const assertValidMonumentPng = (card, label) => {
+        assert(card && Buffer.isBuffer(card.buffer), `${label}: 必須回傳 Buffer`);
+        assert(card.buffer.length > 50000, `${label}: 圖卡大小異常 (${card.buffer.length} bytes)`);
+        assert(card.buffer.subarray(0, 8).equals(PNG_MAGIC), `${label}: 檔頭必須為有效 PNG`);
+    };
+
+    const ladderIdx = groups.findIndex(g => monument._isStageLadderGroup(g));
+    assert(ladderIdx !== -1, '最新快照應包含階梯難度影拓豐碑系列 (如暴君武裝)');
+    const ladderGroup = groups[ladderIdx];
+    const ladderMeta = monument._getStageLadderMeta(ladderGroup);
+    assert.deepStrictEqual(ladderMeta.levels, [1, 2, 3, 4, 5, 6, 7, 8], '暴君武裝應包含 I~VIII 八個難度');
+    assert.strictEqual(monument._toRomanNumeral(8), 'VIII');
+    assert.strictEqual(ladderMeta.defaultLevel, 8, '全通關快照預設應選定難度 VIII');
+
+    const totalStats = monument._computeTotalMonumentStats(groups);
+    assert(totalStats.totalCount >= 16, `總關卡數應包含階梯難度關卡 (實際: ${totalStats.totalCount})`);
+
+    // 測試階梯難度（關鍵難度 VIII、非關鍵難度 I）與一般難度圖卡渲染
+    const cardLadder8 = await monument._generateMonumentImage(indieJson.data.indieHard, ladderIdx, 'normal', 'zh_Hant', { ladderLevel: 8 });
+    assertValidMonumentPng(cardLadder8, '暴君武裝 VIII');
+    assert.strictEqual(cardLadder8.activeLevel, 8);
+
+    const cardLadder1 = await monument._generateMonumentImage(indieJson.data.indieHard, ladderIdx, 'normal', 'en', { ladderLevel: 1 });
+    assertValidMonumentPng(cardLadder1, '暴君武裝 I (英文/非關鍵難度)');
+    assert.strictEqual(cardLadder1.activeLevel, 1);
+
+    // 測試未通關與未解鎖邊界資料渲染
+    const mockIndieHard = JSON.parse(JSON.stringify(indieJson.data.indieHard));
+    mockIndieHard.indieHardGroups[ladderIdx].dungeonGroups[1].dungeons.forEach(dun => {
+        if (dun.difficultyLevel >= 4) {
+            dun.isPass = false;
+            dun.bestRecord = null;
+            if (dun.difficultyLevel >= 7) dun.isUnlocked = false;
+        }
+    });
+    const mockMeta = monument._getStageLadderMeta(mockIndieHard.indieHardGroups[ladderIdx]);
+    assert.strictEqual(mockMeta.defaultLevel, 8, '若第一關已通關 VIII 而第二關僅通關 III，預設仍取最高有紀錄難度 VIII');
+    const cardPartial = await monument._generateMonumentImage(mockIndieHard, ladderIdx, 'normal', 'ja', { ladderLevel: 7 });
+    assertValidMonumentPng(cardPartial, '暴君武裝部分未解鎖邊界渲染');
+
+    // 測試互動組件與 Embed Payload 建構
+    const ladderPayload = await monument._buildMonumentPayload(indieJson.data.indieHard, ladderIdx, 'normal', 'zh_Hant', 5);
+    assert.strictEqual(ladderPayload.activeLevel, 5);
+    assert.strictEqual(ladderPayload.components.length, 3, '階梯難度系列應回傳 3 列互動組件 (系列選單 + 難度選單 + 導航按鈕)');
+
+    const defaultIdx = groups.findIndex(g => !monument._isStageLadderGroup(g));
+    if (defaultIdx !== -1) {
+        const cardNormal = await monument._generateMonumentImage(indieJson.data.indieHard, defaultIdx, 'normal', 'zh_Hant');
+        const cardHard = await monument._generateMonumentImage(indieJson.data.indieHard, defaultIdx, 'hard', 'zh_Hans');
+        assertValidMonumentPng(cardNormal, '一般系列普通難度');
+        assertValidMonumentPng(cardHard, '一般系列苦難難度');
+
+        const defaultPayload = await monument._buildMonumentPayload(indieJson.data.indieHard, defaultIdx, 'hard', 'zh_Hant');
+        assert.strictEqual(defaultPayload.components.length, 2, '一般系列應維持 2 列互動組件');
+    }
+
+    console.log(`✅ 影拓豐碑結構與渲染正常：共 ${groups.length} 組區域，累計 ${totalDungeons} 關卡組，總難度關卡 ${totalStats.totalPass}/${totalStats.totalCount}！`);
 }
 
 async function testExploreCanvasRender(dataJson) {
