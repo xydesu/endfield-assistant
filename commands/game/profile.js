@@ -854,7 +854,7 @@ function drawLeftIdentitySection(ctx, lang, base, displayUid, avatarImg) {
         drawText(ctx, lang, '?', avX + avSize / 2, avY + avSize / 2, 34, '#FFFFFF', 'center', '900');
     }
 
-    // 頭像四角精密標記與右上橘黃棱形徽章
+    // 頭像四角精密標記
     ctx.strokeStyle = '#E4E7EC';
     ctx.lineWidth = 2;
     const cornerLen = 8;
@@ -871,15 +871,6 @@ function drawLeftIdentitySection(ctx, lang, base, displayUid, avatarImg) {
         ctx.lineTo(p3[0], p3[1]);
         ctx.stroke();
     }
-
-    const badgeCx = avX + avSize - 2;
-    const badgeCy = avY + 4;
-    drawPolygon(ctx, [
-        { x: badgeCx, y: badgeCy - 8 },
-        { x: badgeCx + 8, y: badgeCy },
-        { x: badgeCx, y: badgeCy + 8 },
-        { x: badgeCx - 8, y: badgeCy },
-    ], '#E85A24', '#16181C', 1.5);
 
     const infoX = avX + avSize + 20;
     const playerName = base.name || getText(lang, 'img_unknown_operator', '未知幹員');
