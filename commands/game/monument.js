@@ -41,20 +41,26 @@ async function loadCachedImage(url) {
 ensureFontsRegistered();
 
 const colors = {
-    bg: '#FFFFFF',
-    grid: '#E5E5E8',
-    panelBg: '#F1F1F4',
-    border: '#D5D5D8',
+    bgTop: '#1A1C22',
+    bgMid: '#23262E',
+    bgBottom: '#13151A',
+    grid: 'rgba(255, 255, 255, 0.03)',
+    panelBg: 'rgba(18, 20, 26, 0.78)',
+    panelBgDim: 'rgba(14, 16, 21, 0.58)',
+    headerBg: 'rgba(255, 255, 255, 0.06)',
+    border: 'rgba(255, 255, 255, 0.13)',
+    borderDim: 'rgba(255, 255, 255, 0.07)',
+    borderStrong: 'rgba(255, 255, 255, 0.26)',
     yellow: '#F4D216',
-    headerBg: '#E8E8E8',
-    black: '#000000',
+    crimson: '#E53935',
+    black: '#11131A',
     badgeBg: '#11131A',
-    textMain: '#101012',
-    textSub: '#4F4F52',
-    textLight: '#B0B0B5',
-    progressBg: '#DADADA',
-    green: '#2ecc71',
-    red: '#e74c3c'
+    textMain: '#F3F5F8',
+    textSub: '#9AA1B2',
+    textLight: '#646B7A',
+    progressBg: 'rgba(255, 255, 255, 0.14)',
+    green: '#4ADE80',
+    red: '#F87171',
 };
 
 function getText(lang, key, fallback) {
@@ -96,6 +102,157 @@ function drawRoundedRect(ctx, x, y, width, height, radius, fill, stroke) {
     if (stroke) ctx.stroke();
 }
 
+function getHexagonPoints(cx, cy, radius, pointyTop = true) {
+    const offset = pointyTop ? -Math.PI / 2 : 0;
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+        const angle = offset + (i * Math.PI) / 3;
+        pts.push({
+            x: cx + radius * Math.cos(angle),
+            y: cy + radius * Math.sin(angle),
+        });
+    }
+    return pts;
+}
+
+function drawImageCover(ctx, img, x, y, w, h) {
+    const imgRatio = img.width / img.height;
+    const boxRatio = w / h;
+    let sx = 0;
+    let sy = 0;
+    let sw = img.width;
+    let sh = img.height;
+    if (imgRatio > boxRatio) {
+        sw = img.height * boxRatio;
+        sx = (img.width - sw) / 2;
+    } else if (imgRatio < boxRatio) {
+        sh = img.width / boxRatio;
+        sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+function drawClockIcon(ctx, cx, cy, radius, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - radius * 0.55);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + radius * 0.45, cy + radius * 0.25);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawCheckIcon(ctx, cx, cy, size, color, lineWidth = 1.8) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - size * 0.45, cy + size * 0.05);
+    ctx.lineTo(cx - size * 0.1, cy + size * 0.4);
+    ctx.lineTo(cx + size * 0.5, cy - size * 0.35);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawDiamondMark(ctx, cx, cy, r, fill, stroke = null, lineWidth = 1) {
+    drawPolygon(ctx, [
+        { x: cx, y: cy - r },
+        { x: cx + r, y: cy },
+        { x: cx, y: cy + r },
+        { x: cx - r, y: cy },
+    ], fill, stroke, lineWidth);
+}
+
+function drawTriangleMark(ctx, cx, cy, radius, fill, stroke = null, lineWidth = 1.5) {
+    const h = radius * 0.866;
+    drawPolygon(ctx, [
+        { x: cx, y: cy - radius },
+        { x: cx + h, y: cy + radius * 0.6 },
+        { x: cx - h, y: cy + radius * 0.6 },
+    ], fill, stroke, lineWidth);
+}
+
+function drawLeftTelemetryTicks(ctx, height) {
+    ctx.save();
+    const startY = 58;
+    const endY = height - 42;
+    const step = 6;
+    const total = Math.max(1, endY - startY);
+    for (let y = startY; y <= endY; y += step) {
+        const p = (y - startY) / total;
+        let fill = 'rgba(255, 255, 255, 0.15)';
+        let w = 4;
+        if (p >= 0.27 && p <= 0.36) {
+            fill = colors.crimson;
+            w = 6;
+        } else if (p > 0.36 && p <= 0.42) {
+            fill = colors.yellow;
+            w = 6;
+        } else if (p >= 0.68 && p <= 0.77) {
+            fill = colors.crimson;
+            w = 5;
+        } else if (p >= 0.49 && p <= 0.52) {
+            fill = 'rgba(255, 255, 255, 0.48)';
+            w = 5;
+        }
+        ctx.fillStyle = fill;
+        ctx.fillRect(14, y, w, 2.5);
+    }
+    ctx.restore();
+}
+
+function drawAgonyTogglePill(ctx, lang, rightX, centerY, isHard) {
+    ctx.save();
+    const family = getFontFamily(lang);
+    const labelText = getText(lang, 'monument_agony', '苦難');
+    ctx.font = `bold 11px "${family}"`;
+    const labelW = Math.ceil(ctx.measureText(labelText).width);
+
+    const segW = 36;
+    const segH = 20;
+    const segGap = 4;
+    const leftPad = 24;
+    const midGap = 10;
+    const rightPad = 5;
+    const pillW = leftPad + labelW + midGap + segW * 2 + segGap + rightPad;
+    const pillH = 28;
+    const x = rightX - pillW;
+    const y = centerY - pillH / 2;
+
+    ctx.fillStyle = 'rgba(12, 14, 19, 0.85)';
+    ctx.strokeStyle = isHard ? 'rgba(229, 57, 53, 0.55)' : 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, x, y, pillW, pillH, 14, true, true);
+
+    drawDiamondMark(ctx, x + 13, centerY, 4.5, isHard ? colors.crimson : 'rgba(255, 255, 255, 0.35)');
+    drawText(ctx, lang, labelText, x + leftPad, centerY, 11, isHard ? '#FCA5A5' : colors.textSub, 'left', 'bold');
+
+    const onX = x + leftPad + labelW + midGap;
+    const offX = onX + segW + segGap;
+    const segY = centerY - segH / 2;
+
+    if (isHard) {
+        ctx.fillStyle = '#F3F5F8';
+        drawRoundedRect(ctx, onX, segY, segW, segH, 10, true, false);
+        drawText(ctx, lang, 'ON', onX + segW / 2, centerY, 10, '#11131A', 'center', '900');
+        drawText(ctx, lang, 'OFF', offX + segW / 2, centerY, 10, 'rgba(255, 255, 255, 0.32)', 'center', 'bold');
+    } else {
+        drawText(ctx, lang, 'ON', onX + segW / 2, centerY, 10, 'rgba(255, 255, 255, 0.32)', 'center', 'bold');
+        ctx.fillStyle = '#E2E6EE';
+        drawRoundedRect(ctx, offX, segY, segW, segH, 10, true, false);
+        drawText(ctx, lang, 'OFF', offX + segW / 2, centerY, 10, '#11131A', 'center', '900');
+    }
+    ctx.restore();
+}
+
 async function drawPropertyIcon(ctx, x, y, size, propKey) {
     ctx.save();
     
@@ -124,38 +281,6 @@ async function drawPropertyIcon(ctx, x, y, size, propKey) {
     }
     
     ctx.restore();
-}
-
-function drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius, fill, stroke) {
-    let rot = (Math.PI / 2) * 3;
-    let x = cx;
-    let y = cy;
-    let step = Math.PI / spikes;
-
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - outerRadius);
-    for (let i = 0; i < spikes; i++) {
-        x = cx + Math.cos(rot) * outerRadius;
-        y = cy + Math.sin(rot) * outerRadius;
-        ctx.lineTo(x, y);
-        rot += step;
-
-        x = cx + Math.cos(rot) * innerRadius;
-        y = cy + Math.sin(rot) * innerRadius;
-        ctx.lineTo(x, y);
-        rot += step;
-    }
-    ctx.lineTo(cx, cy - outerRadius);
-    ctx.closePath();
-    if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill();
-    }
-    if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-    }
 }
 
 const potentialImagesCache = new Map();
@@ -189,76 +314,55 @@ function drawText(ctx, lang, text, x, y, size, color, align = 'left', weight = '
     ctx.fillText(text, x, y);
 }
 
-function drawTechBar(ctx, x, y, w, h, progress, max, color) {
-    const slant = 10;
-    drawPolygon(ctx, [
-        { x, y }, { x: x + w, y },
-        { x: x + w - slant, y: y + h }, { x: x - slant, y: y + h }
-    ], colors.progressBg);
-
-    const safeMax = max > 0 ? max : 1;
-    const fillWidth = Math.max(0, Math.min(w, (progress / safeMax) * w));
-    if (fillWidth > 0) {
-        drawPolygon(ctx, [
-            { x, y }, { x: x + fillWidth, y },
-            { x: x + fillWidth - slant, y: y + h }, { x: x - slant, y: y + h }
-        ], color);
-    }
-}
-
 // 備用金色六角形徽章 (若未加載到網路蝕刻章圖片時使用)
 function drawGoldBadge(ctx, lang, x, y, size) {
-    const points = [];
-    for (let i = 0; i < 6; i++) {
-        const angle = (i * Math.PI) / 3;
-        points.push({
-            x: x + size * Math.cos(angle),
-            y: y + size * Math.sin(angle)
-        });
-    }
-    drawPolygon(ctx, points, '#1A1C20', colors.yellow, 2);
-
-    const innerPoints = [];
-    for (let i = 0; i < 6; i++) {
-        const angle = (i * Math.PI) / 3;
-        innerPoints.push({
-            x: x + (size - 4) * Math.cos(angle),
-            y: y + (size - 4) * Math.sin(angle)
-        });
-    }
-    drawPolygon(ctx, innerPoints, null, colors.yellow, 1);
-
-    drawText(ctx, lang, '✦', x, y - 2, 16, colors.yellow, 'center', '900');
-    drawText(ctx, lang, getText(lang, 'monument_plated', '蝕刻章已鍍層'), x + size + 15, y, 13, '#D4AF37', 'left', 'bold');
+    const points = getHexagonPoints(x, y, size, true);
+    drawPolygon(ctx, points, '#1A1D24', colors.yellow, 2);
+    const innerPoints = getHexagonPoints(x, y, size - 4, true);
+    drawPolygon(ctx, innerPoints, null, 'rgba(244, 210, 22, 0.55)', 1);
+    drawDiamondMark(ctx, x, y, size * 0.32, colors.yellow);
 }
 
 // 繪製關卡難度的通關狀態 Badge
 function drawPassBadge(ctx, lang, isPass, x, y, isLocked = false) {
     const family = getFontFamily(lang);
+    ctx.save();
     ctx.textBaseline = 'middle';
-    ctx.font = `bold 12px "${family}"`;
+    ctx.font = `bold 11px "${family}"`;
     ctx.textAlign = 'center';
 
-    const text = isPass 
+    const text = isPass
         ? getText(lang, 'img_monument_pass', '已通關')
         : (isLocked ? getText(lang, 'monument_locked', '未解鎖') : getText(lang, 'img_monument_not_pass', '未通關'));
 
-    const bw = 70;
-    const bh = 22;
+    const bw = 78;
+    const bh = 23;
     const slant = 6;
 
-    const bgFill = isPass ? colors.badgeBg : '#E5E5E8';
-    const textFill = isPass ? colors.green : (isLocked ? '#7F7F84' : colors.textLight);
+    let bgFill = 'rgba(255, 255, 255, 0.06)';
+    let borderStroke = 'rgba(255, 255, 255, 0.14)';
+    let textFill = '#9AA1B2';
+
+    if (isPass) {
+        bgFill = 'rgba(74, 222, 128, 0.14)';
+        borderStroke = 'rgba(74, 222, 128, 0.55)';
+        textFill = colors.green;
+    } else if (isLocked) {
+        bgFill = 'rgba(255, 255, 255, 0.03)';
+        borderStroke = 'rgba(255, 255, 255, 0.08)';
+        textFill = '#5E6573';
+    }
 
     drawPolygon(ctx, [
         { x: x - bw / 2 + slant, y: y - bh / 2 },
         { x: x + bw / 2, y: y - bh / 2 },
         { x: x + bw / 2 - slant, y: y + bh / 2 },
-        { x: x - bw / 2, y: y + bh / 2 }
-    ], bgFill);
+        { x: x - bw / 2, y: y + bh / 2 },
+    ], bgFill, borderStroke, 1);
 
     ctx.fillStyle = textFill;
     ctx.fillText(text, x, y);
+    ctx.restore();
 }
 
 const ROMAN_NUMERALS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -424,8 +528,8 @@ function formatActivityDateRange(startTs, endTs) {
 }
 
 async function drawLineupChars(ctx, lang, chars, startX, rowCenterY) {
-    const cardSize = 42;
-    const gap = 6;
+    const cardSize = 44;
+    const gap = 7;
     const list = chars.slice(0, 4);
 
     for (let cIdx = 0; cIdx < list.length; cIdx++) {
@@ -434,7 +538,7 @@ async function drawLineupChars(ctx, lang, chars, startX, rowCenterY) {
         const cardY = rowCenterY - cardSize / 2;
 
         ctx.save();
-        ctx.fillStyle = '#2C3038';
+        ctx.fillStyle = '#151820';
         drawRoundedRect(ctx, cardX, cardY, cardSize, cardSize, 4, true, false);
         ctx.clip();
 
@@ -446,30 +550,36 @@ async function drawLineupChars(ctx, lang, chars, startX, rowCenterY) {
         }
         ctx.restore();
 
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 1;
+        drawRoundedRect(ctx, cardX, cardY, cardSize, cardSize, 4, false, true);
+        ctx.restore();
+
         const rarityVal = char.rarity?.value || char.rarity?.key?.replace('rarity_', '') || '4';
         const rarityColor = RARITY_COLORS[rarityVal] || '#B0B0B5';
         ctx.fillStyle = rarityColor;
-        ctx.fillRect(cardX, cardY + cardSize - 2.5, cardSize, 2.5);
+        ctx.fillRect(cardX + 1, cardY + cardSize - 3, cardSize - 2, 2.5);
 
         if (char.property && char.property.key) {
             await drawPropertyIcon(ctx, cardX + 2, cardY + 2, 11, char.property.key);
         }
 
         if (char.level != null) {
-            ctx.fillStyle = 'rgba(17, 19, 26, 0.75)';
-            ctx.fillRect(cardX, cardY + cardSize - 12.5, 17, 10);
-            ctx.fillStyle = '#FFFFFF';
+            ctx.fillStyle = 'rgba(11, 13, 18, 0.82)';
+            ctx.fillRect(cardX + 1, cardY + cardSize - 13.5, 17, 10);
+            ctx.fillStyle = '#F3F5F8';
             ctx.font = 'bold 8px sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(char.level.toString(), cardX + 8.5, cardY + cardSize - 7.5);
+            ctx.fillText(char.level.toString(), cardX + 9.5, cardY + cardSize - 8.5);
         }
 
         if (char.potentialLevel != null) {
             const potentialVal = Number.parseInt(char.potentialLevel, 10);
             const potImg = await getPotentialImage(potentialVal);
             if (potImg) {
-                ctx.drawImage(potImg, cardX + cardSize - 11, cardY + cardSize - 14, 10, 10);
+                ctx.drawImage(potImg, cardX + cardSize - 12, cardY + cardSize - 15, 10, 10);
             }
         }
     }
@@ -806,95 +916,155 @@ function getMonumentInteractionText(lang, key) {
     return getText(lang, key, fallbackByKey[key] || 'Unknown error.');
 }
 
-async function renderDefaultTablePanel(ctx, targetGroup, difficulty, lang, tableX, tableY, tableW, tableH) {
-    drawPolygon(ctx, [
-        { x: tableX, y: tableY }, { x: tableX + tableW, y: tableY },
-        { x: tableX + tableW, y: tableY + tableH }, { x: tableX, y: tableY + tableH }
-    ], colors.panelBg, colors.border, 2);
-
-    const headerHeight = 45;
-    drawPolygon(ctx, [
-        { x: tableX, y: tableY }, { x: tableX + tableW, y: tableY },
-        { x: tableX + tableW, y: tableY + headerHeight }, { x: tableX, y: tableY + headerHeight }
-    ], colors.headerBg);
-
-    ctx.beginPath();
-    ctx.moveTo(tableX, tableY + headerHeight);
-    ctx.lineTo(tableX + tableW, tableY + headerHeight);
+function drawColumnHeaders(ctx, lang, tableX, headerY, tableW, headerH, colX) {
+    ctx.save();
+    ctx.fillStyle = colors.headerBg;
     ctx.strokeStyle = colors.border;
     ctx.lineWidth = 1;
-    ctx.stroke();
+    drawRoundedRect(ctx, tableX, headerY, tableW, headerH, 3, true, true);
 
-    const colX = [tableX + 25, tableX + 225, tableX + 285, tableX + 540];
     const headers = [
         getText(lang, 'monument_best_record', '最佳通關紀錄'),
         getText(lang, 'monument_pass_time', '通關時間'),
         getText(lang, 'monument_lineup', '通關陣容'),
         getText(lang, 'monument_status', '狀態')
     ];
-    drawText(ctx, lang, headers[0], colX[0], tableY + 23, 13, colors.textMain, 'left', 'bold');
-    drawText(ctx, lang, headers[1], colX[1], tableY + 23, 13, colors.textMain, 'center', 'bold');
-    drawText(ctx, lang, headers[2], colX[2], tableY + 23, 13, colors.textMain, 'left', 'bold');
-    drawText(ctx, lang, headers[3], colX[3], tableY + 23, 13, colors.textMain, 'center', 'bold');
+    const centerY = headerY + headerH / 2;
+    drawText(ctx, lang, headers[0], colX[0], centerY, 12, colors.textSub, 'left', 'bold');
+    drawText(ctx, lang, headers[1], colX[1], centerY, 12, colors.textSub, 'center', 'bold');
+    drawText(ctx, lang, headers[2], colX[2], centerY, 12, colors.textSub, 'left', 'bold');
+    drawText(ctx, lang, headers[3], colX[3], centerY, 12, colors.textSub, 'center', 'bold');
+    ctx.restore();
+}
+
+async function drawStageRow(ctx, lang, {
+    rowX,
+    rowY,
+    rowW,
+    rowH,
+    colX,
+    displayName,
+    subText,
+    subIsLevel = false,
+    isPass,
+    isLocked = false,
+    record = null,
+    noRecordText = null,
+}) {
+    const rowCenterY = rowY + rowH / 2;
+
+    ctx.save();
+    ctx.fillStyle = isPass ? colors.panelBg : colors.panelBgDim;
+    ctx.strokeStyle = isPass ? colors.border : colors.borderDim;
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, rowX, rowY, rowW, rowH, 4, true, true);
+
+    // 左側圖二風格狀態細條與菱形徽記
+    ctx.fillStyle = isPass ? colors.yellow : (isLocked ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.18)');
+    ctx.fillRect(rowX + 1, rowY + 1, 3.5, rowH - 2);
+
+    // 淡色三角形戰術暗紋
+    drawTriangleMark(ctx, rowX + rowW - 36, rowCenterY, 15, null, 'rgba(255, 255, 255, 0.045)', 1.5);
+    ctx.restore();
+
+    drawDiamondMark(ctx, rowX + 16, rowCenterY - 11, 3.5, isPass ? colors.yellow : 'rgba(255, 255, 255, 0.25)');
+    drawFittedText(
+        ctx,
+        lang,
+        displayName || '-',
+        colX[0],
+        rowCenterY - 11,
+        180,
+        14,
+        isPass ? colors.textMain : '#B8BECB',
+        'left',
+        'bold'
+    );
+
+    if (subIsLevel && subText) {
+        drawText(ctx, lang, subText, colX[0], rowCenterY + 12, 11, colors.red, 'left', 'bold');
+    } else {
+        drawText(ctx, lang, subText || '-', colX[0], rowCenterY + 12, 11, subText ? colors.textSub : colors.textLight, 'left', 'normal');
+    }
+
+    if (isPass && record?.passTs != null) {
+        const timeStr = formatPassTime(record.passTs);
+        drawClockIcon(ctx, colX[1] - 21, rowCenterY, 5.5, colors.yellow);
+        drawText(ctx, lang, timeStr, colX[1] + 9, rowCenterY, 13, colors.textMain, 'center', 'bold');
+    } else {
+        drawText(ctx, lang, '--:--', colX[1], rowCenterY, 13, colors.textLight, 'center', 'bold');
+    }
+
+    if (isPass && record && Array.isArray(record.chars) && record.chars.length > 0) {
+        await drawLineupChars(ctx, lang, record.chars, colX[2], rowCenterY);
+    } else if (isPass && !record && noRecordText) {
+        drawFittedText(ctx, lang, noRecordText, colX[2], rowCenterY, 195, 11, colors.textSub, 'left', 'normal');
+    } else {
+        drawText(ctx, lang, '-', colX[2], rowCenterY, 13, colors.textLight);
+    }
+
+    drawPassBadge(ctx, lang, isPass, colX[3], rowCenterY, isLocked);
+}
+
+async function renderDefaultTablePanel(ctx, targetGroup, difficulty, lang, tableX, tableY, tableW) {
+    const headerH = 34;
+    const headerGap = 10;
+    const rowGap = 8;
+    const colX = [tableX + 28, tableX + 245, tableX + 312, tableX + 584];
+
+    drawColumnHeaders(ctx, lang, tableX, tableY, tableW, headerH, colX);
 
     const dungeons = targetGroup?.dungeonGroups || [];
-    const maxRows = Math.max(6, dungeons.length);
-    const rowHeight = Math.floor((tableH - headerHeight) / maxRows);
+    const rowCount = Math.max(1, dungeons.length);
+    const rowH = rowCount <= 3 ? 112 : (rowCount <= 4 ? 92 : (rowCount <= 6 ? 72 : 68));
+    const bodyTop = tableY + headerH + headerGap;
 
-    for (let index = 0; index < maxRows; index++) {
-        const rowCenterY = tableY + headerHeight + (rowHeight / 2) + (index * rowHeight);
+    for (let index = 0; index < rowCount; index++) {
         const dungeon = dungeons[index];
+        const rowY = bodyTop + index * (rowH + rowGap);
+        const currentDungeon = dungeon ? (difficulty === 'hard' ? dungeon.hardDungeon : dungeon.normalDungeon) : null;
 
-        if (dungeon) {
-            const currentDungeon = difficulty === 'hard' ? dungeon.hardDungeon : dungeon.normalDungeon;
-
-            if (currentDungeon) {
-                const isPass = currentDungeon.isPass || false;
-                const record = currentDungeon.bestRecord;
-                const displayName = (currentDungeon.name || '').replace(/·苦難$/, '').replace(/·Agony$/, '');
-
-                drawFittedText(ctx, lang, displayName, colX[0], rowCenterY - 11, 165, 14, colors.textMain, 'left', 'bold');
-                if (isPass && record?.ts) {
-                    drawText(ctx, lang, formatTimestamp(record.ts), colX[0], rowCenterY + 12, 11, colors.textLight);
-                } else {
-                    drawText(ctx, lang, '-', colX[0], rowCenterY + 12, 11, colors.textLight);
-                }
-
-                if (isPass && record?.passTs != null) {
-                    drawText(ctx, lang, `⏱️ ${formatPassTime(record.passTs)}`, colX[1], rowCenterY, 13, colors.textMain, 'center', 'bold');
-                } else {
-                    drawText(ctx, lang, '-', colX[1], rowCenterY, 13, colors.textLight, 'center');
-                }
-
-                if (isPass && record && Array.isArray(record.chars) && record.chars.length > 0) {
-                    await drawLineupChars(ctx, lang, record.chars, colX[2], rowCenterY);
-                } else {
-                    drawText(ctx, lang, '-', colX[2], rowCenterY, 13, colors.textLight);
-                }
-
-                drawPassBadge(ctx, lang, isPass, colX[3], rowCenterY);
-            } else {
-                drawText(ctx, lang, '-', colX[0], rowCenterY, 13, colors.textLight);
-                drawText(ctx, lang, '-', colX[1], rowCenterY, 13, colors.textLight, 'center');
-                drawText(ctx, lang, '-', colX[2], rowCenterY, 13, colors.textLight);
-                drawText(ctx, lang, '-', colX[3], rowCenterY, 13, colors.textLight, 'center');
+        if (currentDungeon) {
+            const isPass = currentDungeon.isPass || false;
+            const isLocked = currentDungeon.isUnlocked === false;
+            const record = currentDungeon.bestRecord;
+            const displayName = (currentDungeon.name || '').replace(/·苦難$/, '').replace(/·Agony$/, '');
+            let subText = '-';
+            let subIsLevel = false;
+            if (isPass && record?.ts) {
+                subText = formatTimestamp(record.ts);
+            } else if (currentDungeon.recommendLevel != null) {
+                const recFn = t(lang, 'monument_recommend_lv');
+                subText = typeof recFn === 'function' ? recFn(currentDungeon.recommendLevel) : `Lv.${currentDungeon.recommendLevel}`;
+                subIsLevel = true;
             }
-        } else {
-            drawText(ctx, lang, '-', colX[0], rowCenterY, 13, colors.textLight);
-            drawText(ctx, lang, '-', colX[1], rowCenterY, 13, colors.textLight, 'center');
-            drawText(ctx, lang, '-', colX[2], rowCenterY, 13, colors.textLight);
-            drawText(ctx, lang, '-', colX[3], rowCenterY, 13, colors.textLight, 'center');
-        }
 
-        if (index < maxRows - 1) {
-            ctx.setLineDash([2, 4]);
-            ctx.beginPath();
-            ctx.moveTo(tableX + 20, rowCenterY + (rowHeight / 2));
-            ctx.lineTo(tableX + tableW - 20, rowCenterY + (rowHeight / 2));
-            ctx.strokeStyle = colors.border;
-            ctx.lineWidth = 1;
-            ctx.stroke();
-            ctx.setLineDash([]);
+            await drawStageRow(ctx, lang, {
+                rowX: tableX,
+                rowY,
+                rowW: tableW,
+                rowH,
+                colX,
+                displayName,
+                subText,
+                subIsLevel,
+                isPass,
+                isLocked,
+                record,
+            });
+        } else {
+            await drawStageRow(ctx, lang, {
+                rowX: tableX,
+                rowY,
+                rowW: tableW,
+                rowH,
+                colX,
+                displayName: '-',
+                subText: '-',
+                isPass: false,
+                isLocked: false,
+                record: null,
+            });
         }
     }
 }
@@ -916,37 +1086,36 @@ function formatShortDate(ts) {
 }
 
 async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang, tableX, tableY, tableW, tableH) {
-    // Block 1: 頂部極簡階梯進度條與 I~VIII 難度方塊 (y: tableY .. tableY + 63)
-    const stripBoxH = 63;
-    drawPolygon(ctx, [
-        { x: tableX, y: tableY }, { x: tableX + tableW, y: tableY },
-        { x: tableX + tableW, y: tableY + stripBoxH }, { x: tableX, y: tableY + stripBoxH }
-    ], colors.panelBg, colors.border, 2);
+    // Block 1: 頂部階梯進度條與 I~VIII 難度方塊
+    const stripBoxH = 68;
+    ctx.save();
+    ctx.fillStyle = colors.panelBg;
+    ctx.strokeStyle = colors.border;
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, tableX, tableY, tableW, stripBoxH, 4, true, true);
 
-    // 頂緣 4px 階段進度條
     const ratio = meta.totalStages > 0 ? Math.max(0, Math.min(1, meta.passedStages / meta.totalStages)) : 0;
     ctx.fillStyle = colors.progressBg;
-    ctx.fillRect(tableX + 1, tableY + 1, tableW - 2, 4);
+    ctx.fillRect(tableX + 1, tableY + 1, tableW - 2, 3);
     if (ratio > 0) {
         ctx.fillStyle = colors.yellow;
-        ctx.fillRect(tableX + 1, tableY + 1, Math.round((tableW - 2) * ratio), 4);
+        ctx.fillRect(tableX + 1, tableY + 1, Math.round((tableW - 2) * ratio), 3);
     }
+    ctx.restore();
 
-    // 左側階段計數
-    drawFittedText(ctx, lang, getText(lang, 'monument_tier_progress', '階段通關進度'), tableX + 14, tableY + 23, 72, 10, colors.textSub, 'left', 'bold');
-    drawText(ctx, lang, `${meta.passedStages} / ${meta.totalStages}`, tableX + 14, tableY + 42, 14, colors.textMain, 'left', '900');
+    drawFittedText(ctx, lang, getText(lang, 'monument_tier_progress', '階段通關進度'), tableX + 16, tableY + 25, 84, 10, colors.textSub, 'left', 'bold');
+    drawText(ctx, lang, `${meta.passedStages} / ${meta.totalStages}`, tableX + 16, tableY + 46, 15, colors.textMain, 'left', '900');
 
-    // 右側 I ~ VIII 極簡黑灰黃難度條
     const tiers = meta.tierSummaries;
     if (tiers.length > 0) {
-        const stripX = tableX + 94;
-        const stripY = tableY + 13;
-        const stripW = tableW - 108;
+        const stripX = tableX + 108;
+        const stripY = tableY + 14;
+        const stripW = tableW - 122;
         const gap = 6;
-        const badgeW = Math.min(62, Math.floor((stripW - gap * (tiers.length - 1)) / tiers.length));
+        const badgeW = Math.min(64, Math.floor((stripW - gap * (tiers.length - 1)) / tiers.length));
         const totalStripW = tiers.length * badgeW + (tiers.length - 1) * gap;
         const startX = stripX + Math.max(0, stripW - totalStripW);
-        const badgeH = 40;
+        const badgeH = 42;
 
         tiers.forEach((tier, idx) => {
             const bx = startX + idx * (badgeW + gap);
@@ -954,29 +1123,29 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
             const allPass = tier.totalCount > 0 && tier.passCount === tier.totalCount;
             const partialPass = tier.passCount > 0 && tier.passCount < tier.totalCount;
 
-            let fill = '#E5E5E8';
-            let stroke = '#D0D0D5';
-            let romanColor = '#8E8E94';
-            let subColor = '#9A9AA0';
+            let fill = 'rgba(255, 255, 255, 0.03)';
+            let stroke = 'rgba(255, 255, 255, 0.08)';
+            let romanColor = '#6B7280';
+            let subColor = '#5E6573';
             let accentColor = null;
 
             if (isSelected) {
-                fill = '#11131A';
-                stroke = '#11131A';
-                romanColor = colors.yellow;
-                subColor = allPass ? '#FFFFFF' : '#D5D5D8';
+                fill = '#F3F5F8';
+                stroke = '#FFFFFF';
+                romanColor = '#11131A';
+                subColor = allPass ? '#15803D' : '#374151';
                 accentColor = colors.yellow;
             } else if (allPass) {
-                fill = '#FFFFFF';
-                stroke = '#CFCFD5';
-                romanColor = '#101012';
-                subColor = '#4F4F52';
-                accentColor = tier.isKeyLevel ? '#11131A' : '#B8BCC4';
+                fill = 'rgba(255, 255, 255, 0.10)';
+                stroke = 'rgba(255, 255, 255, 0.24)';
+                romanColor = '#F3F5F8';
+                subColor = colors.green;
+                accentColor = tier.isKeyLevel ? colors.yellow : 'rgba(255, 255, 255, 0.35)';
             } else if (partialPass) {
-                fill = '#FFFFFF';
-                stroke = '#CFCFD5';
-                romanColor = '#101012';
-                subColor = '#B45309';
+                fill = 'rgba(255, 255, 255, 0.07)';
+                stroke = 'rgba(244, 210, 22, 0.35)';
+                romanColor = '#F3F5F8';
+                subColor = '#FBBF24';
                 accentColor = colors.yellow;
             }
 
@@ -992,138 +1161,101 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
             }
 
             if (tier.isKeyLevel) {
-                ctx.fillStyle = isSelected ? colors.yellow : '#11131A';
-                ctx.beginPath();
-                ctx.arc(bx + badgeW - 8, stripY + 8, 2.2, 0, Math.PI * 2);
-                ctx.fill();
+                drawDiamondMark(ctx, bx + badgeW - 8, stripY + 8, 2.5, isSelected ? colors.crimson : colors.yellow);
             }
 
-            drawText(ctx, lang, tier.roman, bx + badgeW / 2, stripY + 14, 13, romanColor, 'center', '900');
-            const subLabel = allPass ? `✓ ${tier.passCount}/${tier.totalCount}` : `${tier.passCount}/${tier.totalCount}`;
-            drawText(ctx, lang, subLabel, bx + badgeW / 2, stripY + 29, 9, subColor, 'center', 'bold');
+            drawText(ctx, lang, tier.roman, bx + badgeW / 2, stripY + 15, 13, romanColor, 'center', '900');
+            const subLabel = `${tier.passCount}/${tier.totalCount}`;
+            if (allPass) {
+                drawCheckIcon(ctx, bx + badgeW / 2 - 13, stripY + 31, 6.5, subColor, 1.6);
+                drawText(ctx, lang, subLabel, bx + badgeW / 2 + 4, stripY + 31, 9, subColor, 'center', 'bold');
+            } else {
+                drawText(ctx, lang, subLabel, bx + badgeW / 2, stripY + 31, 9, subColor, 'center', 'bold');
+            }
             ctx.restore();
         });
     }
 
-    // Block 2: 選定難度 Boss 關卡明細表格
+    // Block 2: 選定難度 Boss 關卡明細列
     const selectedTier = meta.tierSummaries.find(t => t.level === activeLevel);
     const entries = selectedTier ? selectedTier.entries : (targetGroup?.dungeonGroups || []).map(dg => ({ dungeonGroup: dg, dungeon: null }));
     const rowCount = Math.max(entries.length, 2);
     const detailY = tableY + stripBoxH + 12;
-    const detailHeaderH = 40;
-    const detailRowH = rowCount <= 2 ? 83 : 76;
-    const detailH = detailHeaderH + rowCount * detailRowH;
+    const detailHeaderH = 34;
+    const detailRowGap = 8;
+    const detailRowH = rowCount <= 2 ? 78 : 72;
+    const colX = [tableX + 28, tableX + 245, tableX + 312, tableX + 584];
 
-    drawPolygon(ctx, [
-        { x: tableX, y: detailY }, { x: tableX + tableW, y: detailY },
-        { x: tableX + tableW, y: detailY + detailH }, { x: tableX, y: detailY + detailH }
-    ], colors.panelBg, colors.border, 2);
+    drawColumnHeaders(ctx, lang, tableX, detailY, tableW, detailHeaderH, colX);
 
-    drawPolygon(ctx, [
-        { x: tableX, y: detailY }, { x: tableX + tableW, y: detailY },
-        { x: tableX + tableW, y: detailY + detailHeaderH }, { x: tableX, y: detailY + detailHeaderH }
-    ], colors.headerBg);
-
-    ctx.beginPath();
-    ctx.moveTo(tableX, detailY + detailHeaderH);
-    ctx.lineTo(tableX + tableW, detailY + detailHeaderH);
-    ctx.strokeStyle = colors.border;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    const colX = [tableX + 25, tableX + 225, tableX + 285, tableX + 540];
-    const headers = [
-        getText(lang, 'monument_best_record', '最佳通關紀錄'),
-        getText(lang, 'monument_pass_time', '通關時間'),
-        getText(lang, 'monument_lineup', '通關陣容'),
-        getText(lang, 'monument_status', '狀態')
-    ];
-    drawText(ctx, lang, headers[0], colX[0], detailY + 20, 13, colors.textMain, 'left', 'bold');
-    drawText(ctx, lang, headers[1], colX[1], detailY + 20, 13, colors.textMain, 'center', 'bold');
-    drawText(ctx, lang, headers[2], colX[2], detailY + 20, 13, colors.textMain, 'left', 'bold');
-    drawText(ctx, lang, headers[3], colX[3], detailY + 20, 13, colors.textMain, 'center', 'bold');
-
-    const bodyTop = detailY + detailHeaderH;
+    const bodyTop = detailY + detailHeaderH + 8;
     const roman = toRomanNumeral(activeLevel);
 
     for (let index = 0; index < entries.length; index++) {
         const { dungeonGroup: dg, dungeon: dun } = entries[index];
-        const rowCenterY = bodyTop + (detailRowH / 2) + (index * detailRowH);
+        const rowY = bodyTop + index * (detailRowH + detailRowGap);
         const isPass = dun?.isPass || false;
         const isLocked = dun ? dun.isUnlocked === false : false;
         const record = dun?.bestRecord;
         const displayName = dun?.name || `${dg?.name || '-'}${roman}`;
 
-        drawFittedText(ctx, lang, displayName, colX[0], rowCenterY - 11, 168, 14, colors.textMain, 'left', 'bold');
-
+        let subText = '-';
+        let subIsLevel = false;
         if (isPass && record?.ts) {
-            drawText(ctx, lang, formatTimestamp(record.ts), colX[0], rowCenterY + 12, 11, colors.textSub);
+            subText = formatTimestamp(record.ts);
         } else if (dun?.recommendLevel != null) {
             const recFn = t(lang, 'monument_recommend_lv');
-            const recText = typeof recFn === 'function' ? recFn(dun.recommendLevel) : `Lv.${dun.recommendLevel}`;
-            drawText(ctx, lang, recText, colX[0], rowCenterY + 12, 11, colors.textSub);
-        } else {
-            drawText(ctx, lang, '-', colX[0], rowCenterY + 12, 11, colors.textLight);
+            subText = typeof recFn === 'function' ? recFn(dun.recommendLevel) : `Lv.${dun.recommendLevel}`;
+            subIsLevel = true;
         }
 
-        if (isPass && record?.passTs != null) {
-            drawText(ctx, lang, `⏱️ ${formatPassTime(record.passTs)}`, colX[1], rowCenterY, 13, colors.textMain, 'center', 'bold');
-        } else {
-            drawText(ctx, lang, '-', colX[1], rowCenterY, 13, colors.textLight, 'center');
-        }
-
-        if (isPass && record && Array.isArray(record.chars) && record.chars.length > 0) {
-            await drawLineupChars(ctx, lang, record.chars, colX[2], rowCenterY);
-        } else if (isPass && !record) {
-            drawFittedText(ctx, lang, getText(lang, 'monument_no_tier_record', '非關鍵難度無陣容紀錄'), colX[2], rowCenterY, 195, 11, colors.textSub, 'left', 'normal');
-        } else {
-            drawText(ctx, lang, '-', colX[2], rowCenterY, 13, colors.textLight);
-        }
-
-        drawPassBadge(ctx, lang, isPass, colX[3], rowCenterY, isLocked);
-
-        if (index < entries.length - 1) {
-            ctx.setLineDash([2, 4]);
-            ctx.beginPath();
-            ctx.moveTo(tableX + 20, rowCenterY + (detailRowH / 2));
-            ctx.lineTo(tableX + tableW - 20, rowCenterY + (detailRowH / 2));
-            ctx.strokeStyle = colors.border;
-            ctx.lineWidth = 1;
-            ctx.stroke();
-            ctx.setLineDash([]);
-        }
+        await drawStageRow(ctx, lang, {
+            rowX: tableX,
+            rowY,
+            rowW: tableW,
+            rowH: detailRowH,
+            colX,
+            displayName,
+            subText,
+            subIsLevel,
+            isPass,
+            isLocked,
+            record,
+            noRecordText: getText(lang, 'monument_no_tier_record', '非關鍵難度無陣容紀錄'),
+        });
     }
 
-    // Block 3: 底部關鍵難度 (III / V / VIII) 紀錄總覽，對齊左側面板底緣 (y = 560)
+    const detailTotalH = detailHeaderH + 8 + rowCount * detailRowH + (rowCount - 1) * detailRowGap;
+
+    // Block 3: 底部關鍵難度 (III / V / VIII) 紀錄總覽
     const keyTiers = meta.tierSummaries.filter(tier => tier.isKeyLevel);
     if (keyTiers.length > 0) {
-        const keyPanelY = detailY + detailH + 12;
-        const keyPanelH = Math.max(168, (tableY + tableH) - keyPanelY);
+        const keyPanelY = detailY + detailTotalH + 12;
+        const keyPanelH = Math.max(166, (tableY + tableH) - keyPanelY);
         const keyHeaderH = 34;
 
-        drawPolygon(ctx, [
-            { x: tableX, y: keyPanelY }, { x: tableX + tableW, y: keyPanelY },
-            { x: tableX + tableW, y: keyPanelY + keyPanelH }, { x: tableX, y: keyPanelY + keyPanelH }
-        ], colors.panelBg, colors.border, 2);
+        ctx.save();
+        ctx.fillStyle = colors.panelBg;
+        ctx.strokeStyle = colors.border;
+        ctx.lineWidth = 1;
+        drawRoundedRect(ctx, tableX, keyPanelY, tableW, keyPanelH, 4, true, true);
 
-        drawPolygon(ctx, [
-            { x: tableX, y: keyPanelY }, { x: tableX + tableW, y: keyPanelY },
-            { x: tableX + tableW, y: keyPanelY + keyHeaderH }, { x: tableX, y: keyPanelY + keyHeaderH }
-        ], colors.headerBg);
-
+        ctx.fillStyle = colors.headerBg;
+        ctx.fillRect(tableX + 1, keyPanelY + 1, tableW - 2, keyHeaderH - 1);
         ctx.beginPath();
         ctx.moveTo(tableX, keyPanelY + keyHeaderH);
         ctx.lineTo(tableX + tableW, keyPanelY + keyHeaderH);
         ctx.strokeStyle = colors.border;
-        ctx.lineWidth = 1;
         ctx.stroke();
+        ctx.restore();
 
-        drawText(ctx, lang, getText(lang, 'monument_key_summary_title', '關鍵難度紀錄總覽'), tableX + 20, keyPanelY + 17, 12, colors.textMain, 'left', 'bold');
-        drawText(ctx, lang, keyTiers.map(kt => kt.roman).join(' / '), tableX + tableW - 20, keyPanelY + 17, 11, colors.textSub, 'right', 'bold');
+        drawDiamondMark(ctx, tableX + 16, keyPanelY + 17, 3.5, colors.yellow);
+        drawText(ctx, lang, getText(lang, 'monument_key_summary_title', '關鍵難度紀錄總覽'), tableX + 26, keyPanelY + 17, 12, colors.textMain, 'left', 'bold');
+        drawText(ctx, lang, keyTiers.map(kt => kt.roman).join(' / '), tableX + tableW - 18, keyPanelY + 17, 11, colors.textSub, 'right', 'bold');
 
-        const cardsPadX = 16;
-        const cardsPadY = 12;
-        const cardGap = 12;
+        const cardsPadX = 14;
+        const cardsPadY = 10;
+        const cardGap = 10;
         const cardsAreaW = tableW - cardsPadX * 2;
         const cardW = Math.floor((cardsAreaW - cardGap * (keyTiers.length - 1)) / keyTiers.length);
         const cardH = keyPanelH - keyHeaderH - cardsPadY * 2;
@@ -1136,9 +1268,9 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
             const allPass = kt.totalCount > 0 && kt.passCount === kt.totalCount;
 
             ctx.save();
-            ctx.fillStyle = '#FFFFFF';
-            ctx.strokeStyle = isCurrent ? '#11131A' : colors.border;
-            ctx.lineWidth = isCurrent ? 2 : 1;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.strokeStyle = isCurrent ? 'rgba(244, 210, 22, 0.7)' : colors.border;
+            ctx.lineWidth = isCurrent ? 1.5 : 1;
             drawRoundedRect(ctx, cx, cardY, cardW, cardH, 4, true, true);
 
             const subHeadH = 26;
@@ -1146,7 +1278,7 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
             ctx.beginPath();
             ctx.rect(cx + 1, cardY + 1, cardW - 2, subHeadH);
             ctx.clip();
-            ctx.fillStyle = isCurrent ? '#11131A' : '#E8E8EC';
+            ctx.fillStyle = isCurrent ? '#F3F5F8' : 'rgba(255, 255, 255, 0.08)';
             ctx.fillRect(cx + 1, cardY + 1, cardW - 2, subHeadH);
             ctx.restore();
 
@@ -1156,7 +1288,7 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
             }
 
             const titleText = typeof tierLabelFn === 'function' ? tierLabelFn(kt.roman) : `Tier ${kt.roman}`;
-            drawText(ctx, lang, titleText, cx + 11, cardY + subHeadH / 2 + 1, 11, isCurrent ? colors.yellow : colors.textMain, 'left', '900');
+            drawText(ctx, lang, titleText, cx + 11, cardY + subHeadH / 2 + 1, 11, isCurrent ? '#11131A' : colors.textMain, 'left', '900');
             drawText(
                 ctx,
                 lang,
@@ -1164,7 +1296,7 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
                 cx + cardW - 10,
                 cardY + subHeadH / 2 + 1,
                 10,
-                allPass ? (isCurrent ? colors.green : '#1E8449') : (isCurrent ? '#D5D5D8' : colors.textSub),
+                allPass ? (isCurrent ? '#15803D' : colors.green) : (isCurrent ? '#4B5563' : colors.textSub),
                 'right',
                 'bold'
             );
@@ -1179,8 +1311,7 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
                 const rec = dun?.bestRecord;
                 const bossShort = shortenBossName(entry.dungeonGroup?.name || dun?.name);
 
-                // 左側狀態細條
-                ctx.fillStyle = isPass ? '#11131A' : '#DADADE';
+                ctx.fillStyle = isPass ? colors.yellow : 'rgba(255, 255, 255, 0.16)';
                 ctx.fillRect(cx + 8, by + 7, 3, bossSlotH - 14);
 
                 drawFittedText(ctx, lang, bossShort, cx + 16, by + 13, cardW - 72, 11, colors.textMain, 'left', 'bold');
@@ -1192,13 +1323,13 @@ async function renderStageLadderPanel(ctx, targetGroup, activeLevel, meta, lang,
                     ? getText(lang, 'img_monument_pass', '已通關')
                     : (isLocked ? getText(lang, 'monument_locked', '未解鎖') : getText(lang, 'img_monument_not_pass', '未通關'));
                 drawText(ctx, lang, subLeft, cx + 16, by + 29, 9, colors.textSub, 'left', 'normal');
-                drawText(ctx, lang, subRight, cx + cardW - 10, by + 29, 9, isPass ? '#1E8449' : colors.textLight, 'right', 'bold');
+                drawText(ctx, lang, subRight, cx + cardW - 10, by + 29, 9, isPass ? colors.green : colors.textLight, 'right', 'bold');
 
                 if (bIdx < kt.entries.length - 1) {
                     ctx.beginPath();
                     ctx.moveTo(cx + 8, by + bossSlotH);
                     ctx.lineTo(cx + cardW - 8, by + bossSlotH);
-                    ctx.strokeStyle = '#ECECF0';
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
                     ctx.lineWidth = 1;
                     ctx.stroke();
                 }
@@ -1217,35 +1348,35 @@ async function generateMonumentImage(indieHard, selectedIndex, difficulty, lang,
     const isLadder = isStageLadderGroup(targetGroup);
     const ladderInfo = isLadder ? resolveActiveLadderLevel(targetGroup, options.ladderLevel) : null;
 
-    const tableX = 360;
-    const tableY = 85;
-    const tableW = 600;
-    let tableH = 495;
+    const tableX = 356;
+    const tableY = 122;
+    const tableW = 648;
+    let tableH = 466;
     if (isLadder) {
         const bossCount = Math.max(targetGroup?.dungeonGroups?.length || 0, 2);
-        const detailH = 40 + bossCount * (bossCount <= 2 ? 83 : 76);
+        const detailRowH = bossCount <= 2 ? 78 : 72;
+        const detailH = 34 + 8 + bossCount * detailRowH + (bossCount - 1) * 8;
         const hasKey = ladderInfo.meta.tierSummaries.some(t => t.isKeyLevel);
-        const keyPanelH = hasKey ? Math.max(168, 42 + bossCount * 44 + 48) : 0;
-        // <=2 個 Boss 時右側底緣對齊左側面板底緣 (y = 560 -> tableH = 475)
+        const keyPanelH = hasKey ? Math.max(166, 34 + 20 + bossCount * 44 + 20) : 0;
         tableH = bossCount <= 2
-            ? (hasKey ? 475 : 63 + 12 + detailH)
-            : (63 + 12 + detailH + (hasKey ? 12 + keyPanelH : 0));
+            ? (hasKey ? 466 : 68 + 12 + detailH)
+            : (68 + 12 + detailH + (hasKey ? 12 + keyPanelH : 0));
     } else {
-        const dungeonCount = targetGroup?.dungeonGroups?.length || 0;
-        if (dungeonCount > 6) {
-            tableH = 45 + dungeonCount * 75;
-        }
+        const rowCount = Math.max(1, targetGroup?.dungeonGroups?.length || 0);
+        const rowH = rowCount <= 3 ? 112 : (rowCount <= 4 ? 92 : (rowCount <= 6 ? 72 : 68));
+        tableH = 34 + 10 + rowCount * rowH + (rowCount - 1) * 8;
     }
 
-    const width = 1000;
-    const height = Math.max(620, tableY + tableH + 40);
+    const width = 1040;
+    const height = Math.max(630, tableY + tableH + 46);
     const scale = 2; // 雙倍 Retina 高清渲染
     const canvas = createCanvas(width * scale, height * scale);
     const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale);
 
-    // 1. 計算總通關數據（涵蓋一般系列與階梯難度系列）
+    // 1. 計算總通關與當前系列數據
     const { totalPass, totalCount, isAllCleared } = computeTotalMonumentStats(groups);
+    const seriesStats = computeGroupStats(targetGroup);
 
     const updatedAt = new Date();
     const updateTime = updatedAt.toLocaleString(lang === 'ja' ? 'ja-JP' : lang === 'en' ? 'en-US' : 'zh-TW', {
@@ -1254,95 +1385,224 @@ async function generateMonumentImage(indieHard, selectedIndex, difficulty, lang,
         hour12: false,
     });
 
-    // 2. 繪製背景與網格
-    ctx.fillStyle = colors.bg;
+    const bannerImg = targetGroup?.pic ? await loadCachedImage(targetGroup.pic) : null;
+
+    // 2. 圖一風格：深灰煙霧底色 + 極微弱當前海報暗化氛圍 + 左側刻度尺
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, colors.bgTop);
+    bgGrad.addColorStop(0.52, colors.bgMid);
+    bgGrad.addColorStop(1, colors.bgBottom);
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
+
+    if (bannerImg) {
+        ctx.save();
+        ctx.globalAlpha = 0.085;
+        drawImageCover(ctx, bannerImg, 0, 0, width, height);
+        ctx.restore();
+    }
+
+    // 煙霧氛圍光暈與四角壓暗
+    const smokeGlow = ctx.createRadialGradient(width * 0.45, height * 0.42, 40, width * 0.45, height * 0.42, width * 0.72);
+    smokeGlow.addColorStop(0, 'rgba(215, 222, 236, 0.08)');
+    smokeGlow.addColorStop(0.55, 'rgba(30, 33, 41, 0.25)');
+    smokeGlow.addColorStop(1, 'rgba(10, 11, 15, 0.72)');
+    ctx.fillStyle = smokeGlow;
+    ctx.fillRect(0, 0, width, height);
+
+    // 極細戰術網格紋理
     ctx.strokeStyle = colors.grid;
     ctx.lineWidth = 1;
-    for (let i = 0; i < height; i += 40) {
+    for (let i = 40; i < height; i += 40) {
         ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(width, i); ctx.stroke();
     }
-    for (let i = 0; i < width; i += 40) {
+    for (let i = 40; i < width; i += 40) {
         ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, height); ctx.stroke();
     }
 
-    // 3. 左上角標題裝飾區塊
-    drawPolygon(ctx, [{ x: 40, y: 40 }, { x: 320, y: 40 }, { x: 320, y: 110 }, { x: 300, y: 130 }, { x: 40, y: 130 }], colors.yellow);
-    drawText(ctx, lang, getText(lang, 'img_monument_overview', '影拓豐碑總覽'), 55, 65, 14, colors.black, 'left', '900');
+    drawLeftTelemetryTicks(ctx, height);
 
+    // 3. 頂部遊戲標頭列 (`// 影拓豐碑總覽` + TOTAL CLEAR 計數)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 1.5;
+    drawDiamondMark(ctx, 56, 36, 18, null, 'rgba(255, 255, 255, 0.08)', 1.5);
+    ctx.restore();
+    drawText(ctx, lang, `// ${getText(lang, 'img_monument_overview', '影拓豐碑總覽')}`, 44, 36, 13, 'rgba(232, 236, 244, 0.78)', 'left', 'bold');
+
+    // 右上角總覽進度標籤
     const family = getFontFamily(lang);
-    ctx.font = `900 48px "${family}"`;
-    const passText = `${totalPass}`;
-    const passWidth = ctx.measureText(passText).width;
-    drawText(ctx, lang, passText, 50, 100, 48, colors.black, 'left', '900');
-    drawText(ctx, lang, `/ ${totalCount}`, Math.max(120, 50 + passWidth + 10), 108, 18, colors.black, 'left', 'bold');
+    const totalValStr = `${totalPass}`;
+    const totalDenStr = ` / ${totalCount}`;
+    ctx.font = `900 15px "${family}"`;
+    const valW = ctx.measureText(totalValStr).width;
+    ctx.font = `bold 12px "${family}"`;
+    const denW = ctx.measureText(totalDenStr).width;
+    const totalLabel = getText(lang, 'img_monument_overview', '總覽');
+    ctx.font = `bold 11px "${family}"`;
+    const labelW = Math.min(220, Math.ceil(ctx.measureText(totalLabel).width));
+
+    const pillW = Math.max(150, labelW + valW + denW + 42);
+    const pillH = 28;
+    const pillX = tableX + tableW - pillW;
+    const pillY = 22;
 
     ctx.save();
-    ctx.beginPath(); ctx.rect(220, 40, 100, 90); ctx.clip();
-    ctx.strokeStyle = colors.black; ctx.lineWidth = 6;
-    for (let i = 200; i < 350; i += 15) {
-        ctx.beginPath(); ctx.moveTo(i, 40); ctx.lineTo(i - 40, 130); ctx.stroke();
+    ctx.fillStyle = 'rgba(13, 15, 20, 0.82)';
+    ctx.strokeStyle = isAllCleared ? 'rgba(244, 210, 22, 0.55)' : colors.border;
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 3, true, true);
+    ctx.fillStyle = colors.yellow;
+    ctx.fillRect(pillX + 1, pillY + 1, 3.5, pillH - 2);
+    ctx.restore();
+
+    drawFittedText(ctx, lang, totalLabel, pillX + 12, pillY + pillH / 2, labelW + 4, 11, colors.textSub, 'left', 'bold');
+    drawText(ctx, lang, totalDenStr, pillX + pillW - 12, pillY + pillH / 2 + 1, 12, colors.textSub, 'right', 'bold');
+    drawText(ctx, lang, totalValStr, pillX + pillW - 12 - denW, pillY + pillH / 2, 15, isAllCleared ? colors.yellow : colors.textMain, 'right', '900');
+
+    // 4. 左側圖一風格海報與六角蝕刻章區塊
+    const posterX = 44;
+    const posterY = 76;
+    const posterW = 276;
+    const posterH = 345;
+
+    if (bannerImg) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 10;
+        const imgRatio = bannerImg.width / bannerImg.height;
+        const boxRatio = posterW / posterH;
+        let dw = posterW;
+        let dh = posterH;
+        if (imgRatio > boxRatio) {
+            dh = posterW / imgRatio;
+        } else {
+            dw = posterH * imgRatio;
+        }
+        const dx = posterX + (posterW - dw) / 2;
+        const dy = posterY + (posterH - dh) / 2;
+        ctx.drawImage(bannerImg, dx, dy, dw, dh);
+        ctx.restore();
+    } else {
+        ctx.save();
+        ctx.fillStyle = '#14171E';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 1;
+        drawRoundedRect(ctx, posterX, posterY, posterW, posterH, 2, true, true);
+        drawText(ctx, lang, groupName, posterX + posterW / 2, posterY + posterH / 2, 16, colors.textSub, 'center', 'bold');
+        ctx.restore();
+    }
+
+    // 海報下方：圖一風格系列進度條與 [✓] 標籤
+    const barRowY = posterY + posterH + 18;
+    drawDiamondMark(ctx, posterX + 8, barRowY, 5, null, 'rgba(235, 239, 247, 0.85)', 1.4);
+    drawDiamondMark(ctx, posterX + 8, barRowY, 2, 'rgba(235, 239, 247, 0.85)');
+
+    const trackX = posterX + 22;
+    const trackW = posterW - 58;
+    const trackH = 4;
+    const seriesAllPass = seriesStats.totalCount > 0 && seriesStats.totalPass === seriesStats.totalCount;
+    const seriesRatio = seriesStats.totalCount > 0 ? Math.max(0, Math.min(1, seriesStats.totalPass / seriesStats.totalCount)) : 0;
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(trackX, barRowY - trackH / 2, trackW, trackH);
+    if (seriesRatio > 0) {
+        ctx.fillStyle = seriesAllPass ? colors.yellow : '#E5E7EB';
+        ctx.fillRect(trackX, barRowY - trackH / 2, Math.round(trackW * seriesRatio), trackH);
+    }
+
+    const bracketRightX = posterX + posterW;
+    if (seriesAllPass) {
+        drawText(ctx, lang, '[', bracketRightX - 24, barRowY, 11, colors.textSub, 'center', 'bold');
+        drawCheckIcon(ctx, bracketRightX - 13, barRowY, 7, colors.yellow, 1.8);
+        drawText(ctx, lang, ']', bracketRightX - 3, barRowY, 11, colors.textSub, 'center', 'bold');
+    } else {
+        drawText(ctx, lang, `${seriesStats.totalPass}/${seriesStats.totalCount}`, bracketRightX, barRowY, 10, colors.textSub, 'right', 'bold');
+    }
+
+    // 系列名稱 + 蝕刻章狀態 + 右側六角形蝕刻章 (圖一比例)
+    const metaTopY = barRowY + 26;
+    const hexCx = posterX + posterW - 40;
+    const hexCy = metaTopY + 28;
+    const hexRadius = 38;
+
+    drawFittedText(ctx, lang, groupName, posterX, metaTopY + 6, 178, 19, colors.textMain, 'left', '900');
+
+    const achieve = targetGroup?.achieve;
+    const isPlated = achieve?.isPlated || false;
+    const iconUrl = achieve?.achievementData
+        ? (isPlated ? achieve.achievementData.platedIcon : achieve.achievementData.initIcon)
+        : null;
+    const badgeImg = iconUrl ? await loadCachedImage(iconUrl) : null;
+
+    // 鍍層狀態膠囊
+    const statusText = (achieve && achieve.achievementData)
+        ? (isPlated ? getText(lang, 'monument_plated', '蝕刻章已鍍層') : getText(lang, 'monument_not_plated', '蝕刻章未鍍層'))
+        : (isAllCleared ? getText(lang, 'monument_plated', '蝕刻章已鍍層') : getText(lang, 'monument_not_plated', '蝕刻章未鍍層'));
+
+    const statusY = metaTopY + 27;
+    ctx.font = `bold 10px "${family}"`;
+    const statusW = Math.min(186, Math.max(94, Math.ceil(ctx.measureText(statusText).width) + 30));
+    const statusH = 20;
+    ctx.save();
+    ctx.fillStyle = isPlated ? 'rgba(244, 210, 22, 0.13)' : 'rgba(255, 255, 255, 0.06)';
+    ctx.strokeStyle = isPlated ? 'rgba(244, 210, 22, 0.55)' : 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    drawRoundedRect(ctx, posterX, statusY, statusW, statusH, 3, true, true);
+    drawDiamondMark(ctx, posterX + 10, statusY + statusH / 2, 3, isPlated ? colors.yellow : colors.textLight);
+    drawFittedText(ctx, lang, statusText, posterX + 18, statusY + statusH / 2, statusW - 24, 10, isPlated ? colors.yellow : colors.textSub, 'left', 'bold');
+    ctx.restore();
+
+    const progressFmt = t(lang, 'monument_series_progress');
+    const seriesProgressStr = typeof progressFmt === 'function'
+        ? progressFmt(seriesStats.totalPass, seriesStats.totalCount)
+        : `${seriesStats.totalPass}/${seriesStats.totalCount}`;
+    drawFittedText(ctx, lang, seriesProgressStr, posterX, statusY + 34, 178, 11, colors.textSub, 'left', 'bold');
+
+    // 右側六角形光澤框與蝕刻章
+    ctx.save();
+    ctx.shadowColor = isPlated ? 'rgba(244, 210, 22, 0.22)' : 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 14;
+    const outerHex = getHexagonPoints(hexCx, hexCy, hexRadius, true);
+    const hexGrad = ctx.createLinearGradient(hexCx - hexRadius, hexCy - hexRadius, hexCx + hexRadius, hexCy + hexRadius);
+    if (isPlated) {
+        hexGrad.addColorStop(0, '#363C4A');
+        hexGrad.addColorStop(0.5, '#252A36');
+        hexGrad.addColorStop(1, '#1A1D26');
+    } else {
+        hexGrad.addColorStop(0, '#22252E');
+        hexGrad.addColorStop(1, '#15171D');
+    }
+    drawPolygon(ctx, outerHex, hexGrad, isPlated ? 'rgba(235, 240, 248, 0.65)' : 'rgba(255, 255, 255, 0.2)', 1.5);
+    ctx.restore();
+
+    ctx.save();
+    const innerHex = getHexagonPoints(hexCx, hexCy, hexRadius - 3, true);
+    ctx.beginPath();
+    ctx.moveTo(innerHex[0].x, innerHex[0].y);
+    for (let i = 1; i < innerHex.length; i++) ctx.lineTo(innerHex[i].x, innerHex[i].y);
+    ctx.closePath();
+    ctx.clip();
+
+    if (isPlated) {
+        const holoGrad = ctx.createLinearGradient(hexCx - hexRadius, hexCy - hexRadius, hexCx + hexRadius, hexCy + hexRadius);
+        holoGrad.addColorStop(0, 'rgba(130, 230, 255, 0.14)');
+        holoGrad.addColorStop(0.5, 'rgba(244, 210, 22, 0.10)');
+        holoGrad.addColorStop(1, 'rgba(200, 160, 255, 0.14)');
+        ctx.fillStyle = holoGrad;
+        ctx.fillRect(hexCx - hexRadius, hexCy - hexRadius, hexRadius * 2, hexRadius * 2);
+    }
+
+    if (badgeImg) {
+        const imgSize = hexRadius * 1.48;
+        ctx.drawImage(badgeImg, hexCx - imgSize / 2, hexCy - imgSize / 2, imgSize, imgSize);
+    } else {
+        drawGoldBadge(ctx, lang, hexCx, hexCy, hexRadius - 8);
     }
     ctx.restore();
 
-    // 4. 左側資訊面板
-    drawPolygon(ctx, [{ x: 40, y: 145 }, { x: 320, y: 145 }, { x: 320, y: 560 }, { x: 40, y: 560 }], colors.panelBg, colors.border, 2);
-
-    // 繪製直立大封面海報 (寬 260，高 325，4:5 比例)
-    if (targetGroup?.pic) {
-        const bannerImg = await loadCachedImage(targetGroup.pic);
-        if (bannerImg) {
-            ctx.drawImage(bannerImg, 50, 155, 260, 325);
-        }
-    }
-
-    // 繪製實體蝕刻章與系列狀態 (放置於海報下方的並列空間)
-    const achieve = targetGroup?.achieve;
-    let hasDrawnBadge = false;
-    if (achieve && achieve.achievementData) {
-        const isPlated = achieve.isPlated || false;
-        const iconUrl = isPlated ? achieve.achievementData.platedIcon : achieve.achievementData.initIcon;
-        if (iconUrl) {
-            const badgeImg = await loadCachedImage(iconUrl);
-            if (badgeImg) {
-                ctx.drawImage(badgeImg, 60, 496, 48, 48);
-                hasDrawnBadge = true;
-                
-                const statusText = isPlated 
-                    ? getText(lang, 'monument_plated', '蝕刻章已鍍層') 
-                    : getText(lang, 'monument_not_plated', '蝕刻章未鍍層');
-                
-                drawText(ctx, lang, groupName, 120, 506, 15, colors.textMain, 'left', 'bold');
-                
-                const badgeX = 120;
-                const badgeY = 519;
-                const badgeW = 95;
-                const badgeH = 17;
-                
-                ctx.save();
-                ctx.fillStyle = isPlated ? '#11131A' : '#E5E5E8';
-                drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 3, true, false);
-                
-                const textColor = isPlated ? '#F4D216' : '#7F7F84';
-                drawText(ctx, lang, statusText, badgeX + badgeW / 2, badgeY + badgeH / 2, 10, textColor, 'center', 'bold');
-                ctx.restore();
-            }
-        }
-    }
-
-    if (!hasDrawnBadge) {
-        if (isAllCleared) {
-            drawGoldBadge(ctx, lang, 84, 520, 20);
-            drawText(ctx, lang, groupName, 124, 500, 14, colors.textMain, 'left', 'bold');
-        } else {
-            drawText(ctx, lang, groupName, 60, 520, 16, colors.textMain, 'left', 'bold');
-        }
-    }
-
-    // 更新時間靠右下角對齊
-    drawText(ctx, lang, `${getText(lang, 'img_update_time', 'Updated')}: ${updateTime}`, 305, 540, 10, colors.textSub, 'right');
-
-    // 5. 右側表格面板
+    // 5. 右側面板標頭與圖二風格苦難模式切換膠囊
     let modeLabel = '';
     if (isLadder && ladderInfo) {
         const tierLabelFn = t(lang, 'monument_tier_label');
@@ -1352,27 +1612,32 @@ async function generateMonumentImage(indieHard, selectedIndex, difficulty, lang,
         modeLabel = ` - ${getText(lang, 'monument_agony', '苦難')}`;
     }
 
-    drawFittedText(ctx, lang, `// ${groupName.toUpperCase()}${modeLabel}`, 360, 60, 340, 20, colors.textMain, 'left', '900');
+    ctx.fillStyle = colors.yellow;
+    ctx.fillRect(tableX, 82, 4, 20);
+    drawFittedText(ctx, lang, `${groupName.toUpperCase()}${modeLabel}`, tableX + 14, 92, isLadder ? 380 : 450, 20, colors.textMain, 'left', '900');
 
     if (isLadder) {
         const dateRange = formatActivityDateRange(targetGroup?.activityStartTs, targetGroup?.activityEndTs);
         const activityTitle = targetGroup?.activityName && targetGroup.activityName !== groupName ? targetGroup.activityName : '';
         const rightMeta = [activityTitle, dateRange ? `(${dateRange})` : ''].filter(Boolean).join(' ');
         if (rightMeta) {
-            drawFittedText(ctx, lang, rightMeta, tableX + tableW, 62, 240, 11, colors.textSub, 'right', 'bold');
+            drawFittedText(ctx, lang, rightMeta, tableX + tableW, 92, 240, 11, colors.textSub, 'right', 'bold');
         }
         await renderStageLadderPanel(ctx, targetGroup, ladderInfo.activeLevel, ladderInfo.meta, lang, tableX, tableY, tableW, tableH);
     } else {
-        await renderDefaultTablePanel(ctx, targetGroup, difficulty, lang, tableX, tableY, tableW, tableH);
+        drawAgonyTogglePill(ctx, lang, tableX + tableW, 92, difficulty === 'hard');
+        await renderDefaultTablePanel(ctx, targetGroup, difficulty, lang, tableX, tableY, tableW);
     }
 
-    // 6. 水印
+    // 6. 底部戰術微標與水印
+    drawText(ctx, lang, `// ${getText(lang, 'img_update_time', 'UPDATED')}: ${updateTime}`, posterX, height - 18, 10, 'rgba(170, 178, 194, 0.55)', 'left', 'bold');
+
     ctx.save();
-    ctx.font = `bold 12px "${getFontFamily(lang)}"`;
-    ctx.fillStyle = 'rgba(79, 79, 82, 0.4)';
+    ctx.font = `bold 11px "${family}"`;
+    ctx.fillStyle = 'rgba(180, 186, 200, 0.45)';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(getText(lang, 'bot_name', '終末地簽到小助手'), width - 20, height - 10);
+    ctx.fillText(getText(lang, 'bot_name', '終末地簽到小助手'), tableX + tableW, height - 14);
     ctx.restore();
 
     return {
